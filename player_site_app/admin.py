@@ -33,7 +33,7 @@ class CharInfoInline(admin.TabularInline):
     model = Char_info
     extra = 0
     fields = (
-        'name', 'race', 'character_class', 'level',
+        'name', 'status', 'race', 'character_class', 'level',
         'hit_points_current', 'hit_points_max', 'armor_class',
         'dostupne_triky', 'naucena_kouzla', 'vybavena_kouzla'
     )
@@ -169,6 +169,7 @@ class CharInfoAdmin(admin.ModelAdmin):
     list_display = (
         'avatar_preview',
         'name',
+        'status',
         'player',
         'is_public',
         'character_class',
@@ -186,9 +187,9 @@ class CharInfoAdmin(admin.ModelAdmin):
         'proficiency_bonus',
         'inspiration',
     )
-    list_editable = ('dostupne_triky', 'naucena_kouzla', 'vybavena_kouzla')
+    list_editable = ('status', 'dostupne_triky', 'naucena_kouzla', 'vybavena_kouzla')
     list_filter = ('is_public', 'character_class', 'race', 'level', 'inspiration', 'player')
-    search_fields = ('name', 'player__user__username', 'player__nickname')
+    search_fields = ('name', 'status', 'player__user__username', 'player__nickname')
     ordering = ('-level', 'name')
     inlines = [ItemsActiveInline, SpellsActiveInline, CharacterSpellSlotInline, CharacterFeatureInline]
 
@@ -235,7 +236,8 @@ class CharInfoAdmin(admin.ModelAdmin):
         ('Hráč a identita postavy', {
             'fields': (
                 'player',
-                ('name', 'character_class', 'level'),
+                ('name', 'status'),
+                ('character_class', 'level'),
                 ('image', 'image_url'),
                 ('race', 'background', 'alignment'),
                 ('experience_points', 'is_public'),

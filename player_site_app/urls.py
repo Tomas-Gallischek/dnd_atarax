@@ -12,6 +12,7 @@ urlpatterns = [
     # 1. char_over_view..html a poznámky
     path('postava/', views.char_overview, name='char_overview_active'),
     path('postava/<int:char_id>/', views.char_overview, name='char_overview'),
+    path('postava/stav/', views.update_char_status, name='update_char_status'),
     path('postava/zmenit-obrazek/', views.upload_char_avatar, name='upload_char_avatar'),
     path('postava/poznamka/pridat/', views.add_char_note, name='add_char_note'),
     path('postava/poznamka/smazat/<int:note_id>/', views.delete_char_note, name='delete_char_note'),

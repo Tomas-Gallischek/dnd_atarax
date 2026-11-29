@@ -1354,6 +1354,32 @@ class HpManagementToolTests(TestCase):
         self.assertEqual(self.char.hit_points_current, 0)
         self.assertEqual(self.char.hit_points_max, 45)
 
+    def test_character_status_default_display_and_update(self):
+        # 1. Kontrola výchozí hodnoty stavu v databázi
+        self.assertEqual(self.char.status, "Připraven na dobrodružství")
+
+        # 2. Zobrazení v závorce vedle jména na hlavním profilu postavy
+        self.client.force_login(self.player_user)
+        res_profile = self.client.get(reverse('player_site_app:char_overview', args=[self.char.id]))
+        self.assertEqual(res_profile.status_code, 200)
+        self.assertContains(res_profile, '(Připraven na dobrodružství)')
+        self.assertContains(res_profile, 'font-size: 0.5em;')
+
+        # 3. Úprava stavu po sešně
+        res_upd = self.client.post(reverse('player_site_app:update_char_status'), {
+            'char_id': self.char.id,
+            'status': 'Spí v krčmě U Skákavého poníka',
+            'ajax': '1',
+        })
+        self.assertEqual(res_upd.status_code, 200)
+        self.assertTrue(res_upd.json()['success'])
+        self.char.refresh_from_db()
+        self.assertEqual(self.char.status, 'Spí v krčmě U Skákavého poníka')
+
+        res_profile2 = self.client.get(reverse('player_site_app:char_overview', args=[self.char.id]))
+        self.assertContains(res_profile2, '(Spí v krčmě U Skákavého poníka)')
+
+
 
 
 

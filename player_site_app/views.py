@@ -305,6 +305,54 @@ def char_overview(request, char_id=None):
 
 
 @login_required(login_url='player_site_app:index')
+def update_char_status(request):
+    """Aktualizuje krátký stav postavy (kde skončila po sešně a co dělala)."""
+    if request.method != 'POST':
+        return redirect('player_site_app:char_overview_active')
+
+    player, _ = Player.objects.get_or_create(user=request.user, defaults={'nickname': request.user.username})
+    is_dm = bool(request.user.is_staff or getattr(player, 'admin', False))
+
+    char_id = request.POST.get('char_id')
+    if is_dm and char_id:
+        character = get_object_or_404(Char_info, id=char_id)
+    elif char_id:
+        character = get_object_or_404(Char_info, id=char_id, player=player)
+    else:
+        _, character = get_player_and_character(request)
+
+    is_ajax = (
+        request.headers.get('x-requested-with') == 'XMLHttpRequest' or
+        'application/json' in request.headers.get('Accept', '') or
+        request.POST.get('ajax') == '1'
+    )
+
+    if not character:
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': 'Postava nebyla nalezena.'}, status=404)
+        messages.error(request, "Postava nebyla nalezena.")
+        return redirect('player_site_app:prehled_postav')
+
+    new_status = (request.POST.get('status') or '').strip()
+    if not new_status:
+        new_status = "Připraven na dobrodružství"
+
+    character.status = new_status[:255]
+    character.save()
+
+    if is_ajax:
+        return JsonResponse({
+            'success': True,
+            'char_id': character.id,
+            'status': character.status,
+            'message': f"Stav postavy '{character.name}' byl uložen.",
+        })
+
+    messages.success(request, f"Stav postavy '{character.name}' byl aktualizován na: ({character.status})")
+    return redirect('player_site_app:char_overview', char_id=character.id)
+
+
+@login_required(login_url='player_site_app:index')
 def upload_char_avatar(request):
     """
     Změní profilový obrázek postavy (nahráním souboru, zadáním URL, nebo resetem na výchozí podle povolání).

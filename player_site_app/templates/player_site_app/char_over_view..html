@@ -12,7 +12,10 @@
         {% endif %}
     </div>
     <div class="atarax-header-title-group char-header-title-flex">
-        <h1><span>🛡️</span> {{ character.name }}</h1>
+        <h1>
+            <span>🛡️</span> {{ character.name }}
+            <span class="char-status-inline" id="heroCharStatusInline" style="font-family: inherit; font-size: 0.5em; font-weight: inherit; opacity: 0.85; margin-left: 0.35rem; vertical-align: middle;">({{ character.status|default:"Připraven na dobrodružství" }})</span>
+        </h1>
         <p class="atarax-header-subtitle">
             {{ character.character_class|default:"Dobrodruh" }} (Úroveň {{ character.level }})
             {% if character.race %}&bull; {{ character.race }}{% endif %}
@@ -135,6 +138,24 @@
             <tr>
                 <td class="char-identity-label">Jméno:</td>
                 <td><strong>{{ character.name }}</strong></td>
+            </tr>
+            <tr>
+                <td class="char-identity-label">Stav:</td>
+                <td>
+                    <div id="charStatusDisplayWrap" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span id="charStatusTableVal">({{ character.status|default:"Připraven na dobrodružství" }})</span>
+                        <button type="button" class="btn btn-outline-gold btn-xs" style="padding: 2px 8px; font-size: 0.75rem;" onclick="toggleCharStatusEdit(true)" title="Upravit stav postavy po sešně">
+                            ✏️ Upravit
+                        </button>
+                    </div>
+                    <form id="charStatusEditForm" method="post" action="{% url 'player_site_app:update_char_status' %}" onsubmit="return handleCharStatusSubmit(event)" style="display: none; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="char_id" value="{{ character.id }}">
+                        <input type="text" id="charStatusInput" name="status" value="{{ character.status|default:'Připraven na dobrodružství' }}" maxlength="255" class="form-control" style="max-width: 280px; padding: 4px 10px; font-size: 0.85rem;" placeholder="Kde postava skončila a co dělala...">
+                        <button type="submit" class="btn btn-gold btn-xs" style="padding: 4px 10px; font-size: 0.78rem;">💾 Uložit</button>
+                        <button type="button" class="btn btn-outline-sapphire btn-xs" style="padding: 4px 8px; font-size: 0.78rem;" onclick="toggleCharStatusEdit(false)">Zrušit</button>
+                    </form>
+                </td>
             </tr>
             <tr>
                 <td class="char-identity-label">Povolání:</td>
@@ -439,6 +460,59 @@
 </section>
 
 <script>
+function toggleCharStatusEdit(show) {
+    const displayWrap = document.getElementById('charStatusDisplayWrap');
+    const editForm = document.getElementById('charStatusEditForm');
+    const input = document.getElementById('charStatusInput');
+    if (!displayWrap || !editForm) return;
+    if (show) {
+        displayWrap.style.display = 'none';
+        editForm.style.display = 'flex';
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    } else {
+        editForm.style.display = 'none';
+        displayWrap.style.display = 'flex';
+    }
+}
+
+function handleCharStatusSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const input = document.getElementById('charStatusInput');
+    const heroInline = document.getElementById('heroCharStatusInline');
+    const tableVal = document.getElementById('charStatusTableVal');
+    const newVal = ((input && input.value) || '').trim() || 'Připraven na dobrodružství';
+
+    // Optimistický update v hlavičce i tabulce
+    if (heroInline) heroInline.textContent = '(' + newVal + ')';
+    if (tableVal) tableVal.textContent = '(' + newVal + ')';
+    toggleCharStatusEdit(false);
+
+    const formData = new FormData(form);
+    formData.set('ajax', '1');
+
+    fetch(form.action, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data && data.success) {
+            if (heroInline) heroInline.textContent = '(' + data.status + ')';
+            if (tableVal) tableVal.textContent = '(' + data.status + ')';
+            if (input) input.value = data.status;
+        }
+    })
+    .catch(() => {
+        form.submit();
+    });
+    return false;
+}
+
 function toggleNoteEditor(show) {
     const editor = document.getElementById('newNoteEditor');
     if (!editor) return;

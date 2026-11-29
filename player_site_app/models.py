@@ -308,6 +308,14 @@ class Char_info(models.Model):
 
     # Základní identita
     name = models.CharField(max_length=100, verbose_name="Jméno postavy")
+    status = models.CharField(
+        max_length=255,
+        default="Připraven na dobrodružství",
+        blank=True,
+        null=True,
+        verbose_name="Stav postavy (kde skončila a co dělala)",
+        help_text="Krátký popis stavu postavy po poslední sešně (např. 'Odpočívá v hostinci U Draka')."
+    )
     image = models.FileField(
         upload_to='characters/',
         blank=True,
@@ -460,6 +468,13 @@ class Char_info(models.Model):
                         character=self,
                         player=self.player,
                         message=f"Změna jména postavy z '{old_char.name}' na '{self.name}'",
+                        value=0.0
+                    )
+                if (old_char.status or '') != (self.status or ''):
+                    create_db_log(
+                        character=self,
+                        player=self.player,
+                        message=f"Změna stavu postavy {self.name}: '{old_char.status or '—'}' -> '{self.status or '—'}'",
                         value=0.0
                     )
                 if old_char.race != self.race:
