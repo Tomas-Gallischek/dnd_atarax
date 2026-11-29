@@ -466,7 +466,7 @@
     <div class="spell-limit-warning-body">
         <h2 class="spell-limit-warning-title">Překročil jsi povolený počet kouzel — zkontroluj si pravidla!</h2>
         <p class="spell-limit-warning-text">
-            Tvá postava <strong>{{ character.name }}</strong> má aktuálně naučeno nebo vybaveno více kouzel či triků, než na kolik má podle své úrovně a deníku nárok.
+            Tvá postava <strong>{{ character.styled_name }}</strong> má aktuálně naučeno nebo vybaveno více kouzel či triků, než na kolik má podle své úrovně a deníku nárok.
             Zkontroluj si prosím pravidla (nebo se domluv s Pánem jeskyně) a přebytečná kouzla odvybav či zapomeň.
         </p>
         <div class="spell-limit-warning-pills" id="spellLimitWarningPills">
@@ -499,7 +499,7 @@
     <div class="atarax-header-title-group char-header-title-flex">
         <h1><span>⚡</span> Kniha Kouzel & Magické Schopnosti</h1>
         <p class="atarax-header-subtitle">
-            Magický repertoár postavy <strong>{{ character.name }}</strong> &bull;
+            Magický repertoár postavy <strong>{{ character.styled_name }}</strong> &bull;
             {{ character.character_class|default:"Bez povolání" }} &bull;
             {{ character.race|default:"Neznámá rasa" }}
         </p>

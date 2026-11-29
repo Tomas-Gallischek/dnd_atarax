@@ -19,7 +19,7 @@
                 <img src="{{ active_character.frame_url }}" alt="" class="char-avatar-frame" id="navActiveCharFrameXs" aria-hidden="true">
                 {% endif %}
             </span>
-            <span class="player-nav-name">{{ active_character.name }}</span>
+            <span class="player-nav-name">{{ active_character.styled_name }}</span>
             {% if active_character.has_new_inv or active_character.has_new_ach or player.has_new_kronika %}
             <span class="nav-toggle-notify-dot" title="Nová změna v nabídce" aria-hidden="true"></span>
             {% endif %}
@@ -49,7 +49,7 @@
                     </span>
                     <div class="player-nav-user-details">
                         <span>Hráč: <strong>{{ player.nickname|default:request.user.username }}</strong></span>
-                        <span class="char-tag">{{ active_character.name }} (Úr. {{ active_character.level }})</span>
+                        <span class="char-tag">{{ active_character.styled_name }} (Úr. {{ active_character.level }})</span>
                     </div>
                 </div>
             {% else %}

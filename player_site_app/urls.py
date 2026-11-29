@@ -68,6 +68,8 @@ urlpatterns = [
     path('reforge_treasure/', views.reforge_treasure, name='reforge_treasure'),
     path('equip_frame/', views.equip_frame, name='equip_frame'),
     path('equip_icon/', views.equip_icon, name='equip_icon'),
+    path('equip_name_effect/', views.equip_name_effect, name='equip_name_effect'),
+    path('equip_name_color/', views.equip_name_color, name='equip_name_color'),
 
     # 11. Nastavení hráče (nastaveni.html)
     path('nastaveni/', views.nastaveni_view, name='nastaveni'),

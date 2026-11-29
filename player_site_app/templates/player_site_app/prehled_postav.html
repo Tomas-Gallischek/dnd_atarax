@@ -44,7 +44,7 @@
                 <div>
                     <div class="char-name-badge-row">
                         <a href="{% url 'player_site_app:char_overview' char.id %}" class="char-selection-name">
-                            {{ char.name }}
+                            {{ char.styled_name }}
                         </a>
                         {% if is_dm %}
                             {% if not char.is_public %}
@@ -138,7 +138,7 @@
                         <div class="char-table-avatar-cell">
                             <img src="{{ char.profile_image_url }}" alt="" class="char-avatar char-avatar-xs">
                             <a href="{% url 'player_site_app:char_overview' char.id %}" class="char-table-name">
-                                {{ char.name }}
+                                {{ char.styled_name }}
                             </a>
                         </div>
                     </td>

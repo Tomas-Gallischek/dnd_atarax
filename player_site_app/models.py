@@ -77,6 +77,24 @@ class Player(models.Model):
         verbose_name="Aktivní ikonka"
     )
 
+    active_name_effect = models.ForeignKey(
+        "Esence_Items_Owners",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='active_in_players_name_effect',
+        verbose_name="Aktivní efekt a písmo jména"
+    )
+
+    active_name_color = models.ForeignKey(
+        "Esence_Items_Owners",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='active_in_players_name_color',
+        verbose_name="Aktivní barva jména"
+    )
+
     admin = models.BooleanField(default=False, verbose_name="Jsi administrátor", blank=True, null=True)
     has_new_kronika = models.BooleanField(default=False, verbose_name="Nový záznam v Kronice")
 
@@ -90,6 +108,10 @@ class Player(models.Model):
             raise ValidationError({'active_ramecek': "Vybraný rámeček nevlastní tento hráč!"})
         if self.active_icon and self.active_icon.player_id != self.id:
             raise ValidationError({'active_icon': "Vybranou ikonku nevlastní tento hráč!"})
+        if self.active_name_effect and self.active_name_effect.player_id != self.id:
+            raise ValidationError({'active_name_effect': "Vybraný efekt jména nevlastní tento hráč!"})
+        if self.active_name_color and self.active_name_color.player_id != self.id:
+            raise ValidationError({'active_name_color': "Vybranou barvu jména nevlastní tento hráč!"})
 
     def save(self, *args, **kwargs):
         skip_auto_log = getattr(self, '_skip_auto_log', False)
@@ -198,6 +220,50 @@ class Player(models.Model):
                 seen.add(r.item_id)
                 result.append(r)
         return result
+
+    @property
+    def owned_name_effects(self):
+        """Vrátí unikátní položky efektů/fondů jména (name_effects), které hráč vlastní."""
+        records = self.esence_items.filter(item__category='name_effects').select_related('item').order_by('item__rarity', 'item__name')
+        seen = set()
+        result = []
+        for r in records:
+            if r.item_id not in seen:
+                seen.add(r.item_id)
+                result.append(r)
+        return result
+
+    @property
+    def owned_name_colors(self):
+        """Vrátí unikátní položky barev jména (name_colors), které hráč vlastní."""
+        records = self.esence_items.filter(item__category='name_colors').select_related('item').order_by('item__rarity', 'item__name')
+        seen = set()
+        result = []
+        for r in records:
+            if r.item_id not in seen:
+                seen.add(r.item_id)
+                result.append(r)
+        return result
+
+    @property
+    def active_name_effect_class(self):
+        """Vrátí CSS třídu aktivního efektu jména hráče (nebo prázdný řetězec s bezpečným fallbackem)."""
+        try:
+            if self.active_name_effect and self.active_name_effect.item and self.active_name_effect.item.css_class:
+                return self.active_name_effect.item.css_class.strip()
+        except Exception:
+            pass
+        return ""
+
+    @property
+    def active_name_color_class(self):
+        """Vrátí CSS třídu aktivní barvy jména hráče (nebo prázdný řetězec s bezpečným fallbackem)."""
+        try:
+            if self.active_name_color and self.active_name_color.item and self.active_name_color.item.css_class:
+                return self.active_name_color.item.css_class.strip()
+        except Exception:
+            pass
+        return ""
 
     @property
     def is_dm(self):
@@ -335,6 +401,22 @@ class Char_info(models.Model):
         blank=True,
         related_name='active_in_characters',
         verbose_name="Aktivní ikonka z Dungeon Shopu"
+    )
+    active_name_effect = models.ForeignKey(
+        "Esence_Items_Owners",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='active_in_chars_name_effect',
+        verbose_name="Aktivní efekt a písmo jména postavy"
+    )
+    active_name_color = models.ForeignKey(
+        "Esence_Items_Owners",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='active_in_chars_name_color',
+        verbose_name="Aktivní barva jména postavy"
     )
     race = models.CharField(max_length=50, blank=True, null=True, verbose_name="Rasa", default="Ostatní", choices=race_choices)
     character_class = models.CharField(max_length=50, blank=True, null=True, verbose_name="Povolání", default="Ostatní", choices=class_choices)
@@ -769,6 +851,54 @@ class Char_info(models.Model):
     @property
     def active_frame_url(self):
         return self.frame_url
+
+    @property
+    def name_effect_class(self):
+        """Vrátí CSS třídu efektu/fondu jména postavy (nebo z profilu hráče, s bezpečným fallbackem na '')."""
+        try:
+            if self.active_name_effect and self.active_name_effect.item and self.active_name_effect.item.css_class:
+                return self.active_name_effect.item.css_class.strip()
+            if self.player:
+                return self.player.active_name_effect_class
+        except Exception:
+            pass
+        return ""
+
+    @property
+    def name_color_class(self):
+        """Vrátí CSS třídu barvy jména postavy (nebo z profilu hráče, s bezpečným fallbackem na '')."""
+        try:
+            if self.active_name_color and self.active_name_color.item and self.active_name_color.item.css_class:
+                return self.active_name_color.item.css_class.strip()
+            if self.player:
+                return self.player.active_name_color_class
+        except Exception:
+            pass
+        return ""
+
+    @property
+    def name_style_classes(self):
+        """Vrátí spojené CSS třídy efektu a barvy jména postavy."""
+        try:
+            classes = [c for c in (self.name_effect_class, self.name_color_class) if c]
+            return " ".join(classes)
+        except Exception:
+            return ""
+
+    @property
+    def styled_name(self):
+        """
+        Vrátí bezpečně naformátované HTML se jménem postavy a aplikovaným efektem i barvou.
+        Pokud postava žádný efekt ani barvu nemá (nebo dojde k chybě), vrátí čisté jméno (defaultní fond).
+        """
+        try:
+            from django.utils.html import format_html
+            cls = self.name_style_classes
+            if cls:
+                return format_html('<span class="char-styled-name {}">{}</span>', cls, self.name)
+        except Exception:
+            pass
+        return self.name
 
     def __str__(self):
         cls_str = f" ({self.character_class})" if self.character_class else ""
@@ -1359,6 +1489,8 @@ class Logs(models.Model):
 EsenceShopChoices = [
     ('borders', 'Rámečky'),
     ('icons', 'Ikonky profilu'),
+    ('name_effects', 'Efekty a písmo jména'),
+    ('name_colors', 'Barvy jména'),
     ('backgrounds', 'Pozadí'),
     ('treasures', 'Truhly'),
 ]   
@@ -1373,9 +1505,16 @@ Rarities = [
 class Esence_Items_Shop(models.Model):
     name = models.CharField(max_length=100, verbose_name="Jméno")
     category = models.CharField(max_length=100, verbose_name="Kategorie", choices=EsenceShopChoices)
-    image = models.FileField(upload_to='esence_items', verbose_name="Obrázek")
+    image = models.FileField(upload_to='esence_items', verbose_name="Obrázek", blank=True, null=True)
     rarity = models.CharField(max_length=100, verbose_name="Rarita", choices=Rarities, default="basic")
-    cost = models.IntegerField(default=0, verbose_name="Cena", blank=True, null=True) 
+    cost = models.IntegerField(default=0, verbose_name="Cena", blank=True, null=True)
+    css_class = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        default="",
+        verbose_name="CSS třída efektu nebo barvy jména"
+    ) 
 
     @property
     def dismantle_value(self):

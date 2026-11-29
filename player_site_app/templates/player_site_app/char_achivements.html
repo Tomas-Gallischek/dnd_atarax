@@ -16,7 +16,7 @@
         <h1><span>🏆</span> Úspěchy (Achievements)</h1>
         {% if character %}
             <p class="atarax-header-subtitle">
-                Aktivní postava: <strong>{{ character.name }}</strong>
+                Aktivní postava: <strong>{{ character.styled_name }}</strong>
                 {% if character.character_class %}&bull; {{ character.character_class }}{% endif %}
                 (Úroveň {{ character.level }})
             </p>
@@ -64,7 +64,7 @@
             <div>
                 {% if ach.Achivement.one_time_earn %}
                     {% if ach.current_status %}
-                        <span class="tier-pill tier-pill-gold">⚡ Splněno (+250 TE)</span>
+                        <span class="tier-pill tier-pill-gold">⚡ Splněno</span>
                     {% else %}
                         <span class="tier-pill tier-pill-none">Zatím nesplněno</span>
                     {% endif %}

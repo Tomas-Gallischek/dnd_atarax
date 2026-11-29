@@ -44,5 +44,9 @@ def ensure_all_media_assets():
                     fpath.write_text(svg_content.strip(), encoding='utf-8')
         except Exception:
             pass
+
+        # 4. SVG náhledy pro efekty a barvy jména v Dungeon Shopu
+        from .name_cosmetics_data import ensure_name_cosmetics_assets
+        ensure_name_cosmetics_assets()
     except Exception:
         pass

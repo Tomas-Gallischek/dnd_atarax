@@ -735,7 +735,7 @@
                     <!-- Hlavička karty -->
                     <div class="card-header" data-action="open-detail" role="button" tabindex="0" title="Klikněte pro zobrazení detailů">
                         <div class="card-title-wrap">
-                            <h3>{{ player.name }}</h3>
+                            <h3>{{ player.styled_name }}</h3>
                             <p class="card-subtitle">
                                 {{ player.race|default:"" }} {{ player.character_class|default:"Dobrodruh" }}
                                 {% if player.player.nickname %}&bull; ({{ player.player.nickname }}){% endif %}

@@ -1206,4 +1206,89 @@ select option {
     }
 }
 
+/* ==========================================================================
+   KOSMETICKÉ EFEKTY, FONTY A BARVY JMÉNA POSTAVY (DUNGEON SHOP)
+   ========================================================================== */
+.char-styled-name {
+    display: inline-block;
+    font-family: inherit;
+    color: inherit;
+    transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+.char-fx-bold {
+    font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
+    font-weight: 900 !important;
+    letter-spacing: 0.03em;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85), 0 0 6px rgba(255, 255, 255, 0.18);
+}
+.char-fx-underline {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    text-decoration-color: currentColor;
+}
+.char-fx-elven-script {
+    font-family: 'Cormorant Garamond', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif !important;
+    font-style: italic;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.char-fx-runic-caps {
+    font-family: 'Cinzel', 'Copperplate', 'Palatino Linotype', Georgia, serif !important;
+    font-variant: small-caps;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-weight: 800;
+}
+.char-fx-gothic {
+    font-family: 'Cinzel Decorative', 'Cinzel', 'Book Antiqua', Georgia, serif !important;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-shadow: 1px 2px 0 rgba(0, 0, 0, 0.9), 0 0 10px rgba(168, 85, 247, 0.35);
+}
+.char-fx-fade {
+    animation: charNameFadeAnim 3.2s ease-in-out infinite;
+}
+.char-fx-blink {
+    animation: charNameBlinkAnim 1.9s ease-in-out infinite;
+}
+.char-fx-glow {
+    font-weight: 800;
+    text-shadow: 0 0 8px currentColor, 0 0 18px rgba(232, 121, 249, 0.65);
+    animation: charNameGlowAnim 2.4s ease-in-out infinite alternate;
+}
+.char-fx-float {
+    font-family: 'Cinzel', Georgia, serif;
+    font-weight: 800;
+    animation: charNameFloatAnim 2.8s ease-in-out infinite;
+}
+.char-fx-ancient-legend {
+    font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.08em;
+    text-decoration: underline double;
+    text-underline-offset: 5px;
+    text-shadow: 0 0 10px rgba(250, 204, 21, 0.7), 0 0 22px rgba(168, 85, 247, 0.65);
+    animation: charNameLegendAnim 2.6s ease-in-out infinite alternate;
+}
+.char-col-silver { color: #e2e8f0 !important; }
+.char-col-ruby { color: #f87171 !important; }
+.char-col-emerald { color: #34d399 !important; }
+.char-col-sapphire { color: #38bdf8 !important; }
+.char-col-gold { color: #fbbf24 !important; }
+.char-col-amethyst { color: #c084fc !important; }
+.char-col-amber { color: #fb923c !important; }
+.char-col-astral-pink { color: #f472b6 !important; }
+.char-col-spectral-cyan { color: #2dd4bf !important; }
+.char-col-prismatic {
+    color: #fde047 !important;
+    background: linear-gradient(90deg, #f43f5e, #fbbf24, #34d399, #38bdf8, #c084fc, #f43f5e);
+    background-size: 250% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: charNamePrismaticAnim 4s linear infinite;
+}
+
+
 

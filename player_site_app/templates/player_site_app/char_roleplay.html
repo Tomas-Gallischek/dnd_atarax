@@ -16,7 +16,7 @@
         <h1><span>🎭</span> Roleplay & Osobnost</h1>
         <p class="atarax-header-subtitle">
             {% if character %}
-                Zázemí, povaha a příběh hrdiny <strong>{{ character.name }}</strong>
+                Zázemí, povaha a příběh hrdiny <strong>{{ character.styled_name }}</strong>
             {% else %}
                 Osobnostní rysy, ideály, pouta a historie postavy
             {% endif %}
@@ -28,7 +28,7 @@
 <div class="atarax-card">
     <div class="atarax-card-header">
         <h2 class="atarax-card-title">
-            <span>📜</span> Osobnost a zázemí ({{ character.name }})
+            <span>📜</span> Osobnost a zázemí ({{ character.styled_name }})
         </h2>
     </div>
 

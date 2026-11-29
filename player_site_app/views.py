@@ -349,6 +349,9 @@ def update_char_status(request):
     else:
         _, character = get_player_and_character(request)
 
+    if character and character.player:
+        player = character.player
+
     is_ajax = (
         request.headers.get('x-requested-with') == 'XMLHttpRequest' or
         'application/json' in request.headers.get('Accept', '') or
@@ -400,6 +403,9 @@ def upload_char_avatar(request):
             character = get_object_or_404(Char_info, id=char_id, player=player)
     else:
         _, character = get_player_and_character(request)
+
+    if character and character.player:
+        player = character.player
 
     is_ajax = (
         request.headers.get('x-requested-with') == 'XMLHttpRequest' or
@@ -1879,8 +1885,8 @@ def esence_buy(request):
             this_item = get_object_or_404(Esence_Items_Shop, id=item_id)
             cost = int(this_item.cost or 0)
 
-            # Kosmetické předměty (rámečky, pozadí) stačí vlastnit jednou
-            if this_item.category in ['borders', 'backgrounds'] and Esence_Items_Owners.objects.filter(player=player, item=this_item).exists():
+            # Kosmetické předměty (rámečky, pozadí, efekty a barvy jména) stačí vlastnit jednou
+            if this_item.category in ['borders', 'backgrounds', 'name_effects', 'name_colors'] and Esence_Items_Owners.objects.filter(player=player, item=this_item).exists():
                 messages.warning(request, f'Předmět „{this_item.name}“ už ve své sbírce vlastníš!')
                 return redirect('player_site_app:dungeon_shop')
 
@@ -1969,11 +1975,26 @@ CHEST_DROP_RATES = {
     },
 }
 
+# Váhy kategorií odměn z truhel (v %), aby přidání efektů a barev jména
+# výrazně neovlivnilo získávání profilových rámečků a ikonek:
+# - Rámečky (borders):               40 %
+# - Profilové ikonky (icons):        40 %
+# - Efekty a písmo jména:            10 %
+# - Barva písma ve jméně:            10 %
+CHEST_CATEGORY_DROP_WEIGHTS = {
+    'borders': 40,
+    'icons': 40,
+    'name_effects': 10,
+    'name_colors': 10,
+}
+
+CHEST_LOOT_CATEGORIES = ("borders", "icons", "name_effects", "name_colors")
+
 
 def get_border_from_treasure(player_id, item_id, rarity, request=None):
     """
-    Vylosuje právě JEDEN předmět (rámeček nebo profilovou ikonku) z truhly
-    na základě její rarity a přidá jej do vlastnictví hráče.
+    Vylosuje právě JEDEN předmět (rámeček, profilovou ikonku, efekt jména nebo barvu jména)
+    z truhly na základě její rarity a vah kategorií a přidá jej do vlastnictví hráče.
     """
     player = get_object_or_404(Player, id=player_id)
 
@@ -1987,17 +2008,26 @@ def get_border_from_treasure(player_id, item_id, rarity, request=None):
         k=1
     )[0]
 
-    # 2. Výběr předmětů (rámečky i profilové ikonky) dané vylosované rarity
-    pool = list(Esence_Items_Shop.objects.filter(category__in=["borders", "icons"], rarity=target_rarity))
+    # 2. Zjištění dostupných kategorií pro vylosovanou raritu a losování kategorie dle CHEST_CATEGORY_DROP_WEIGHTS
+    available_by_cat = {}
+    for cat in CHEST_LOOT_CATEGORIES:
+        cat_items = list(Esence_Items_Shop.objects.filter(category=cat, rarity=target_rarity))
+        if cat_items:
+            available_by_cat[cat] = cat_items
 
-    # Záchranný fallback: pokud pro danou raritu není žádný předmět, vybereme ze všech existujících rámečků a ikonek
-    if not pool:
-        pool = list(Esence_Items_Shop.objects.filter(category__in=["borders", "icons"]))
+    if available_by_cat:
+        cats = list(available_by_cat.keys())
+        cat_weights = [CHEST_CATEGORY_DROP_WEIGHTS.get(c, 10) for c in cats]
+        chosen_cat = random.choices(population=cats, weights=cat_weights, k=1)[0]
+        pool = available_by_cat[chosen_cat]
+    else:
+        # Záchranný fallback: pokud pro danou raritu není žádný předmět, vybereme ze všech existujících odměn
+        pool = list(Esence_Items_Shop.objects.filter(category__in=CHEST_LOOT_CATEGORIES))
 
     if not pool:
         return None
 
-    # 3. Každá truhla obsahuje právě 1 náhodný předmět (rámeček nebo ikonku)
+    # 3. Každá truhla obsahuje právě 1 náhodný předmět z vybrané kategorie a rarity
     won_item = random.choice(pool)
 
     # Uložení do inventáře hráče
@@ -2093,6 +2123,7 @@ def use_treasure(request):
                         'image_url': won_border.image.url if won_border.image else '',
                         'category': won_border.category,
                         'category_display': category_label,
+                        'css_class': won_border.css_class or '',
                     }
                     if is_ajax:
                         return JsonResponse({
@@ -2205,14 +2236,56 @@ def reforge_tresure(request):
                     active_icon_removed = True
 
             for p_char in player.characters.all():
+                char_changed = False
                 if p_char.active_icon_id == owner_record.id or (p_char.active_icon and p_char.active_icon.item_id == item.id):
                     another_char_copy = Esence_Items_Owners.objects.filter(
                         player=player,
                         item=item
                     ).exclude(id=owner_record.id).first()
                     p_char.active_icon = another_char_copy
+                    char_changed = True
+                if p_char.active_name_effect_id == owner_record.id or (p_char.active_name_effect and p_char.active_name_effect.item_id == item.id):
+                    another_fx_copy = Esence_Items_Owners.objects.filter(
+                        player=player,
+                        item=item
+                    ).exclude(id=owner_record.id).first()
+                    p_char.active_name_effect = another_fx_copy
+                    char_changed = True
+                if p_char.active_name_color_id == owner_record.id or (p_char.active_name_color and p_char.active_name_color.item_id == item.id):
+                    another_col_copy = Esence_Items_Owners.objects.filter(
+                        player=player,
+                        item=item
+                    ).exclude(id=owner_record.id).first()
+                    p_char.active_name_color = another_col_copy
+                    char_changed = True
+                if char_changed:
                     p_char._skip_auto_log = True
                     p_char.save()
+
+            # Pokud byl tento předmět aktivní efekt jména nebo barva jména hráče, ošetříme je
+            active_name_effect_removed = False
+            if player.active_name_effect_id == owner_record.id or (player.active_name_effect and player.active_name_effect.item_id == item.id):
+                another_copy_fx = Esence_Items_Owners.objects.filter(
+                    player=player,
+                    item=item
+                ).exclude(id=owner_record.id).first()
+                if another_copy_fx:
+                    player.active_name_effect = another_copy_fx
+                else:
+                    player.active_name_effect = None
+                    active_name_effect_removed = True
+
+            active_name_color_removed = False
+            if player.active_name_color_id == owner_record.id or (player.active_name_color and player.active_name_color.item_id == item.id):
+                another_copy_col = Esence_Items_Owners.objects.filter(
+                    player=player,
+                    item=item
+                ).exclude(id=owner_record.id).first()
+                if another_copy_col:
+                    player.active_name_color = another_copy_col
+                else:
+                    player.active_name_color = None
+                    active_name_color_removed = True
 
             # Přidání esence hráči
             if player.temna_esence is None:
@@ -2268,6 +2341,8 @@ def reforge_tresure(request):
                     'total_owned_count': total_owned_count,
                     'active_frame_removed': active_frame_removed,
                     'active_icon_removed': active_icon_removed,
+                    'active_name_effect_removed': active_name_effect_removed,
+                    'active_name_color_removed': active_name_color_removed,
                 })
 
             messages.success(request, msg)
@@ -2490,6 +2565,232 @@ def equip_icon(request):
 
 
 @login_required(login_url='player_site_app:index')
+def equip_name_effect(request):
+    """
+    Nasadí nebo sundá efekt / písmo jména postavy (Player.active_name_effect a Char_info.active_name_effect).
+    """
+    if request.method == "POST":
+        item_id = request.POST.get('item_id')
+        player_id = request.POST.get('player_id')
+        char_id = request.POST.get('char_id')
+        action = request.POST.get('action', 'equip')
+        is_ajax = (
+            request.headers.get('x-requested-with') == 'XMLHttpRequest' or
+            'application/json' in request.headers.get('Accept', '') or
+            request.POST.get('ajax') == '1'
+        )
+
+        try:
+            player_id = int(player_id) if player_id else request.user.player.id
+            player = get_object_or_404(Player, id=player_id)
+
+            if hasattr(request.user, 'player') and request.user.player.id != player.id and not request.user.is_staff:
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': 'Nemáš oprávnění k této akci!'}, status=403)
+                messages.error(request, 'Nemáš oprávnění k této akci!')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            target_character = None
+            if char_id:
+                try:
+                    target_character = Char_info.objects.filter(id=int(char_id), player=player).first()
+                except (ValueError, TypeError):
+                    pass
+            if not target_character:
+                _, active_char = get_player_and_character(request)
+                if active_char and active_char.player_id == player.id:
+                    target_character = active_char
+                elif player.characters.exists():
+                    target_character = player.characters.first()
+
+            if action == 'unequip':
+                player.active_name_effect = None
+                player._skip_auto_log = True
+                player.save()
+                if target_character:
+                    target_character.active_name_effect = None
+                    target_character._skip_auto_log = True
+                    target_character.save()
+                if is_ajax:
+                    return JsonResponse({
+                        'success': True,
+                        'action': 'unequip',
+                        'message': 'Efekt jména byl sundán (zobrazuje se výchozí písmo).',
+                        'active_item_id': None,
+                        'active_css_class': '',
+                    })
+                messages.success(request, 'Efekt jména byl sundán (zobrazuje se výchozí písmo).')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            item = get_object_or_404(Esence_Items_Shop, id=item_id)
+            if item.category != 'name_effects':
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': 'Tuto položku nelze nasadit jako efekt jména!'}, status=400)
+                messages.error(request, 'Tuto položku nelze nasadit jako efekt jména!')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            owner_record = Esence_Items_Owners.objects.filter(
+                player=player,
+                item=item
+            ).first()
+
+            if not owner_record:
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': 'Tento efekt jména nemáš ve svém inventáři!'}, status=404)
+                messages.error(request, 'Tento efekt jména nemáš ve svém inventáři!')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            player.active_name_effect = owner_record
+            player._skip_auto_log = True
+            player.save()
+
+            if target_character:
+                target_character.active_name_effect = owner_record
+                target_character._skip_auto_log = True
+                target_character.save()
+
+            create_db_log(
+                character=target_character,
+                player=player,
+                message=f"Hráč {player.nickname} aktivoval efekt jména '{owner_record.item.name}'",
+                value=0.0
+            )
+
+            if is_ajax:
+                return JsonResponse({
+                    'success': True,
+                    'action': 'equip',
+                    'message': f"Efekt jména „{owner_record.item.name}“ byl úspěšně aktivován!",
+                    'active_item_id': owner_record.item.id,
+                    'active_css_class': owner_record.item.css_class or '',
+                })
+
+            messages.success(request, f"Efekt jména „{owner_record.item.name}“ byl úspěšně aktivován!")
+            return redirect('player_site_app:dungeon_shop_inv')
+
+        except Exception:
+            if is_ajax:
+                return JsonResponse({'success': False, 'error': 'Nastala chyba při zpracování efektu jména.'}, status=500)
+            messages.error(request, 'Nastala chyba při zpracování efektu jména.')
+            return redirect('player_site_app:dungeon_shop_inv')
+
+    return redirect('player_site_app:dungeon_shop_inv')
+
+
+@login_required(login_url='player_site_app:index')
+def equip_name_color(request):
+    """
+    Nasadí nebo sundá barvu písma ve jméně postavy (Player.active_name_color a Char_info.active_name_color).
+    """
+    if request.method == "POST":
+        item_id = request.POST.get('item_id')
+        player_id = request.POST.get('player_id')
+        char_id = request.POST.get('char_id')
+        action = request.POST.get('action', 'equip')
+        is_ajax = (
+            request.headers.get('x-requested-with') == 'XMLHttpRequest' or
+            'application/json' in request.headers.get('Accept', '') or
+            request.POST.get('ajax') == '1'
+        )
+
+        try:
+            player_id = int(player_id) if player_id else request.user.player.id
+            player = get_object_or_404(Player, id=player_id)
+
+            if hasattr(request.user, 'player') and request.user.player.id != player.id and not request.user.is_staff:
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': 'Nemáš oprávnění k této akci!'}, status=403)
+                messages.error(request, 'Nemáš oprávnění k této akci!')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            target_character = None
+            if char_id:
+                try:
+                    target_character = Char_info.objects.filter(id=int(char_id), player=player).first()
+                except (ValueError, TypeError):
+                    pass
+            if not target_character:
+                _, active_char = get_player_and_character(request)
+                if active_char and active_char.player_id == player.id:
+                    target_character = active_char
+                elif player.characters.exists():
+                    target_character = player.characters.first()
+
+            if action == 'unequip':
+                player.active_name_color = None
+                player._skip_auto_log = True
+                player.save()
+                if target_character:
+                    target_character.active_name_color = None
+                    target_character._skip_auto_log = True
+                    target_character.save()
+                if is_ajax:
+                    return JsonResponse({
+                        'success': True,
+                        'action': 'unequip',
+                        'message': 'Barva jména byla sundána (zobrazuje se výchozí barva).',
+                        'active_item_id': None,
+                        'active_css_class': '',
+                    })
+                messages.success(request, 'Barva jména byla sundána (zobrazuje se výchozí barva).')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            item = get_object_or_404(Esence_Items_Shop, id=item_id)
+            if item.category != 'name_colors':
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': 'Tuto položku nelze nasadit jako barvu jména!'}, status=400)
+                messages.error(request, 'Tuto položku nelze nasadit jako barvu jména!')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            owner_record = Esence_Items_Owners.objects.filter(
+                player=player,
+                item=item
+            ).first()
+
+            if not owner_record:
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': 'Tuto barvu jména nemáš ve svém inventáři!'}, status=404)
+                messages.error(request, 'Tuto barvu jména nemáš ve svém inventáři!')
+                return redirect('player_site_app:dungeon_shop_inv')
+
+            player.active_name_color = owner_record
+            player._skip_auto_log = True
+            player.save()
+
+            if target_character:
+                target_character.active_name_color = owner_record
+                target_character._skip_auto_log = True
+                target_character.save()
+
+            create_db_log(
+                character=target_character,
+                player=player,
+                message=f"Hráč {player.nickname} aktivoval barvu jména '{owner_record.item.name}'",
+                value=0.0
+            )
+
+            if is_ajax:
+                return JsonResponse({
+                    'success': True,
+                    'action': 'equip',
+                    'message': f"Barva jména „{owner_record.item.name}“ byla úspěšně aktivována!",
+                    'active_item_id': owner_record.item.id,
+                    'active_css_class': owner_record.item.css_class or '',
+                })
+
+            messages.success(request, f"Barva jména „{owner_record.item.name}“ byla úspěšně aktivována!")
+            return redirect('player_site_app:dungeon_shop_inv')
+
+        except Exception:
+            if is_ajax:
+                return JsonResponse({'success': False, 'error': 'Nastala chyba při zpracování barvy jména.'}, status=500)
+            messages.error(request, 'Nastala chyba při zpracování barvy jména.')
+            return redirect('player_site_app:dungeon_shop_inv')
+
+    return redirect('player_site_app:dungeon_shop_inv')
+
+
+@login_required(login_url='player_site_app:index')
 def nastaveni_view(request):
     """
     Záložka Nastavení pro hráče:
@@ -2515,6 +2816,9 @@ def nastaveni_view(request):
             character = None
     else:
         _, character = get_player_and_character(request)
+
+    if character and character.player:
+        player = character.player
 
     is_ajax = (
         request.headers.get('x-requested-with') == 'XMLHttpRequest' or
@@ -2747,6 +3051,162 @@ def nastaveni_view(request):
                 return redirect('player_site_app:nastaveni')
 
         # ---------------------------------------------------------
+        # 2b. ZMĚNA EFEKTU / PÍSMA JMÉNA POSTAVY
+        # ---------------------------------------------------------
+        elif action == 'change_name_effect':
+            effect_action = request.POST.get('effect_action', '').strip()
+
+            if effect_action == 'remove':
+                player.active_name_effect = None
+                player._skip_auto_log = True
+                player.save()
+                if character:
+                    character.active_name_effect = None
+                    character._skip_auto_log = True
+                    character.save()
+                for p_char in player.characters.all():
+                    if p_char.active_name_effect_id is not None:
+                        p_char.active_name_effect = None
+                        p_char._skip_auto_log = True
+                        p_char.save()
+
+                msg = "Efekt a písmo jména byly vráceny na výchozí zobrazení."
+                log_info(f"Hráč '{player.nickname}' odebral efekt jména postavy.")
+
+                if is_ajax:
+                    return JsonResponse({
+                        'success': True,
+                        'message': msg,
+                        'active_effect_id': None,
+                        'active_effect_class': '',
+                    })
+                messages.success(request, msg)
+                return redirect('player_site_app:nastaveni')
+
+            elif effect_action == 'equip':
+                item_id = request.POST.get('item_id')
+                owner_rec = Esence_Items_Owners.objects.filter(
+                    player=player,
+                    item_id=item_id,
+                    item__category='name_effects'
+                ).first()
+
+                if not owner_rec:
+                    err = "Tento efekt jména nemáte ve svém inventáři."
+                    if is_ajax:
+                        return JsonResponse({'success': False, 'error': err}, status=400)
+                    messages.error(request, err)
+                    return redirect('player_site_app:nastaveni')
+
+                player.active_name_effect = owner_rec
+                player._skip_auto_log = True
+                player.save()
+
+                if character:
+                    character.active_name_effect = owner_rec
+                    character._skip_auto_log = True
+                    character.save()
+
+                msg = f"Efekt jména „{owner_rec.item.name}“ byl úspěšně aktivován."
+                create_db_log(character=character, player=player, message=msg, value=0.0)
+                log_info(f"Hráč '{player.nickname}' aktivoval efekt jména '{owner_rec.item.name}'.")
+
+                if is_ajax:
+                    return JsonResponse({
+                        'success': True,
+                        'message': msg,
+                        'active_effect_id': owner_rec.item.id,
+                        'active_effect_class': owner_rec.item.css_class or '',
+                    })
+                messages.success(request, msg)
+                return redirect('player_site_app:nastaveni')
+
+            else:
+                err = "Neplatná akce pro efekt jména."
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': err}, status=400)
+                messages.error(request, err)
+                return redirect('player_site_app:nastaveni')
+
+        # ---------------------------------------------------------
+        # 2c. ZMĚNA BARVY PÍSMA VE JMÉNĚ POSTAVY
+        # ---------------------------------------------------------
+        elif action == 'change_name_color':
+            color_action = request.POST.get('color_action', '').strip()
+
+            if color_action == 'remove':
+                player.active_name_color = None
+                player._skip_auto_log = True
+                player.save()
+                if character:
+                    character.active_name_color = None
+                    character._skip_auto_log = True
+                    character.save()
+                for p_char in player.characters.all():
+                    if p_char.active_name_color_id is not None:
+                        p_char.active_name_color = None
+                        p_char._skip_auto_log = True
+                        p_char.save()
+
+                msg = "Barva písma ve jméně byla vrácena na výchozí zobrazení."
+                log_info(f"Hráč '{player.nickname}' odebral barvu jména postavy.")
+
+                if is_ajax:
+                    return JsonResponse({
+                        'success': True,
+                        'message': msg,
+                        'active_color_id': None,
+                        'active_color_class': '',
+                    })
+                messages.success(request, msg)
+                return redirect('player_site_app:nastaveni')
+
+            elif color_action == 'equip':
+                item_id = request.POST.get('item_id')
+                owner_rec = Esence_Items_Owners.objects.filter(
+                    player=player,
+                    item_id=item_id,
+                    item__category='name_colors'
+                ).first()
+
+                if not owner_rec:
+                    err = "Tuto barvu jména nemáte ve svém inventáři."
+                    if is_ajax:
+                        return JsonResponse({'success': False, 'error': err}, status=400)
+                    messages.error(request, err)
+                    return redirect('player_site_app:nastaveni')
+
+                player.active_name_color = owner_rec
+                player._skip_auto_log = True
+                player.save()
+
+                if character:
+                    character.active_name_color = owner_rec
+                    character._skip_auto_log = True
+                    character.save()
+
+                msg = f"Barva písma „{owner_rec.item.name}“ byla úspěšně aktivována."
+                create_db_log(character=character, player=player, message=msg, value=0.0)
+                log_info(f"Hráč '{player.nickname}' aktivoval barvu jména '{owner_rec.item.name}'.")
+
+                if is_ajax:
+                    return JsonResponse({
+                        'success': True,
+                        'message': msg,
+                        'active_color_id': owner_rec.item.id,
+                        'active_color_class': owner_rec.item.css_class or '',
+                    })
+                messages.success(request, msg)
+                return redirect('player_site_app:nastaveni')
+
+            else:
+                err = "Neplatná akce pro barvu jména."
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': err}, status=400)
+                messages.error(request, err)
+                return redirect('player_site_app:nastaveni')
+
+        # ---------------------------------------------------------
         # 3. ZMĚNA PŘIHLAŠOVACÍHO PIN KÓDU (neomezené množství znaků)
         # ---------------------------------------------------------
         elif action == 'change_pin':
@@ -2831,7 +3291,20 @@ def nastaveni_view(request):
     # GET požadavek: zobrazení nastavení
     owned_icons = player.owned_avatar_icons
     owned_frames = player.owned_frames
+    owned_name_effects = player.owned_name_effects
+    owned_name_colors = player.owned_name_colors
     player_characters = player.characters.all() if player else []
+
+    active_name_effect = (
+        character.active_name_effect
+        if character and character.active_name_effect
+        else player.active_name_effect
+    )
+    active_name_color = (
+        character.active_name_color
+        if character and character.active_name_color
+        else player.active_name_color
+    )
 
     return render(request, 'player_site_app/nastaveni.html', {
         'current_page': 'nastaveni',
@@ -2840,7 +3313,11 @@ def nastaveni_view(request):
         'characters': player_characters,
         'owned_icons': owned_icons,
         'owned_frames': owned_frames,
+        'owned_name_effects': owned_name_effects,
+        'owned_name_colors': owned_name_colors,
         'active_frame': player.active_ramecek,
+        'active_name_effect': active_name_effect,
+        'active_name_color': active_name_color,
     })
 
 

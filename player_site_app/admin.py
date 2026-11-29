@@ -72,9 +72,9 @@ class EsenceItemsOwnersForPlayerInline(admin.TabularInline):
 
 @admin.register(Player)
 class PlayerAdmin(admin.ModelAdmin):
-    list_display = ('user', 'nickname', 'pin_code', 'active_frame_preview', 'temna_esence', 'characters_count', 'achievements_count', 'created_at')
+    list_display = ('user', 'nickname', 'pin_code', 'active_frame_preview', 'active_name_effect', 'active_name_color', 'temna_esence', 'characters_count', 'achievements_count', 'created_at')
     search_fields = ('user__username', 'user__email', 'nickname', 'pin_code')
-    fields = ('user', 'nickname', 'bio', 'temna_esence', 'pin_code', 'active_ramecek', 'admin')
+    fields = ('user', 'nickname', 'bio', 'temna_esence', 'pin_code', 'active_ramecek', 'active_name_effect', 'active_name_color', 'admin')
     inlines = [CharInfoInline, AchivementsPlayersForPlayerInline, EsenceItemsOwnersForPlayerInline]
 
     @admin.display(description='Aktivní rámeček')
@@ -91,13 +91,17 @@ class PlayerAdmin(admin.ModelAdmin):
         return "—"
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "active_ramecek":
-            # Filtrovat pouze na rámečky (category='borders'), které tento hráč vlastní
+        category_map = {
+            "active_ramecek": "borders",
+            "active_name_effect": "name_effects",
+            "active_name_color": "name_colors",
+        }
+        if db_field.name in category_map:
             object_id = request.resolver_match.kwargs.get('object_id') if request.resolver_match else None
             if object_id:
                 kwargs["queryset"] = Esence_Items_Owners.objects.filter(
                     player_id=object_id,
-                    item__category='borders'
+                    item__category=category_map[db_field.name]
                 ).select_related('item', 'player')
             else:
                 kwargs["queryset"] = Esence_Items_Owners.objects.none()
@@ -237,6 +241,7 @@ class CharInfoAdmin(admin.ModelAdmin):
             'fields': (
                 'player',
                 ('name', 'status'),
+                ('active_name_effect', 'active_name_color'),
                 ('character_class', 'level'),
                 ('image', 'image_url'),
                 ('race', 'background', 'alignment'),
@@ -421,7 +426,7 @@ class AchivementsPlayersAdmin(admin.ModelAdmin):
             if obj.current_status:
                 return format_html(
                     '<span style="color: #10b981; font-weight: bold; font-size: 11px;">{}</span>',
-                    '⚡ Jednorázový (Splněno +250 TE)'
+                    '⚡ Jednorázový (Splněno)'
                 )
             return format_html(
                 '<span style="color: #fbbf24; font-weight: bold; font-size: 11px;">⚡ Jednorázový ({} / {})</span>',
@@ -499,9 +504,9 @@ class LogsAdmin(admin.ModelAdmin):
 
 @admin.register(Esence_Items_Shop)
 class Esence_Items_ShopAdmin(admin.ModelAdmin):
-    list_display = ('name', 'category', 'rarity', 'image_preview')
+    list_display = ('name', 'category', 'rarity', 'cost', 'css_class', 'image_preview')
     list_filter = ('rarity', 'category')
-    search_fields = ('name',)
+    search_fields = ('name', 'css_class')
 
     @admin.display(description='Náhled')
     def image_preview(self, obj):

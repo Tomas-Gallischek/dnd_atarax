@@ -166,6 +166,64 @@
                                             </form>
                                         {% endif %}
                                     </div>
+                                {% elif entry.item.category == 'name_effects' %}
+                                    <div class="inv-effect-slot" id="effectSlot-{{ entry.item.id }}">
+                                        {% if character and character.active_name_effect and character.active_name_effect.item_id == entry.item.id or player.active_name_effect and player.active_name_effect.item_id == entry.item.id %}
+                                            <div class="inv-active-frame-wrap">
+                                                <span class="inv-equipped-badge">✨ Aktivní efekt</span>
+                                                <form action="{% url 'player_site_app:equip_name_effect' %}" method="post">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="item_id" value="{{ entry.item.id }}">
+                                                    <input type="hidden" name="player_id" value="{{ player.id }}">
+                                                    <input type="hidden" name="char_id" value="{{ character.id }}">
+                                                    <input type="hidden" name="action" value="unequip">
+                                                    <button type="submit" class="btn-unequip-frame" title="Sundat tento efekt jména">
+                                                        <span>✖</span> Sundat
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        {% else %}
+                                            <form action="{% url 'player_site_app:equip_name_effect' %}" method="post">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="item_id" value="{{ entry.item.id }}">
+                                                <input type="hidden" name="player_id" value="{{ player.id }}">
+                                                <input type="hidden" name="char_id" value="{{ character.id }}">
+                                                <input type="hidden" name="action" value="equip">
+                                                <button type="submit" class="btn-equip-frame" title="Aktivovat tento efekt na jméně postavy">
+                                                    <span>✨</span> Aktivovat
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                {% elif entry.item.category == 'name_colors' %}
+                                    <div class="inv-color-slot" id="colorSlot-{{ entry.item.id }}">
+                                        {% if character and character.active_name_color and character.active_name_color.item_id == entry.item.id or player.active_name_color and player.active_name_color.item_id == entry.item.id %}
+                                            <div class="inv-active-frame-wrap">
+                                                <span class="inv-equipped-badge">🎨 Aktivní barva</span>
+                                                <form action="{% url 'player_site_app:equip_name_color' %}" method="post">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="item_id" value="{{ entry.item.id }}">
+                                                    <input type="hidden" name="player_id" value="{{ player.id }}">
+                                                    <input type="hidden" name="char_id" value="{{ character.id }}">
+                                                    <input type="hidden" name="action" value="unequip">
+                                                    <button type="submit" class="btn-unequip-frame" title="Sundat tuto barvu jména">
+                                                        <span>✖</span> Sundat
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        {% else %}
+                                            <form action="{% url 'player_site_app:equip_name_color' %}" method="post">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="item_id" value="{{ entry.item.id }}">
+                                                <input type="hidden" name="player_id" value="{{ player.id }}">
+                                                <input type="hidden" name="char_id" value="{{ character.id }}">
+                                                <input type="hidden" name="action" value="equip">
+                                                <button type="submit" class="btn-equip-frame" title="Aktivovat tuto barvu na jméně postavy">
+                                                    <span>🎨</span> Aktivovat
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
                                 {% endif %}
 
                                 <!-- Tlačítko Rozebrat (Pouze u itemů které NEJSOU truhla) -->

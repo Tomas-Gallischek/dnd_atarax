@@ -1530,11 +1530,11 @@ class DungeonShopIconsTests(TestCase):
         self.assertEqual(icons.filter(rarity='legendary').count(), 4)
 
     def test_treasure_drop_can_award_icons_and_borders(self):
-        """Otevírání truhly vybírá jak z rámečků, tak z profilových ikonek."""
+        """Otevírání truhly vybírá z rámečků, profilových ikonek, efektů jména a barev jména."""
         from player_site_app.views import get_border_from_treasure
         selected = get_border_from_treasure(self.player.id, self.chest_item.id, 'basic')
         self.assertIsNotNone(selected)
-        self.assertIn(selected.category, ['borders', 'icons'])
+        self.assertIn(selected.category, ['borders', 'icons', 'name_effects', 'name_colors'])
 
     def test_equip_and_unequip_icon_view(self):
         """Hráč může nasadit a sundat ikonku ze svého profilu/postavy."""
@@ -2256,6 +2256,108 @@ class PlayerMenuNotificationsAndSpellbookLayoutTests(TestCase):
         self.assertEqual(res_kronika.status_code, 200)
         self.player.refresh_from_db()
         self.assertFalse(self.player.has_new_kronika)
+
+
+class NameCosmeticsChestAndSettingsTests(TestCase):
+    """Testy pro 10 efektů/fontů jména a 10 barev jména, losování z truhel a aktivaci v Nastavení."""
+
+    def setUp(self):
+        self.user1 = User.objects.create_user(username='cosmetic_p1', password='password123')
+        self.player1 = Player.objects.create(user=self.user1, nickname='CosmeticPlayer1', pin_code='1111', temna_esence=500)
+        self.char1 = Char_info.objects.create(
+            player=self.player1,
+            name='Drizzt DoUrden',
+            character_class='Černokněžník',
+            race='Temný elf',
+            level=5,
+            is_public=True,
+        )
+
+        self.user2 = User.objects.create_user(username='cosmetic_p2', password='password123')
+        self.player2 = Player.objects.create(user=self.user2, nickname='CosmeticPlayer2', pin_code='2222')
+        self.char2 = Char_info.objects.create(
+            player=self.player2,
+            name='Bruenor Battlehammer',
+            character_class='Bojovník',
+            race='Trpaslík',
+            level=5,
+            is_public=True,
+        )
+
+    def test_seed_name_cosmetics_creates_10_effects_and_10_colors(self):
+        from player_site_app.name_cosmetics_data import seed_name_cosmetics_to_db
+        stats = seed_name_cosmetics_to_db()
+        self.assertEqual(stats['total_effects'], 10)
+        self.assertEqual(stats['total_colors'], 10)
+        self.assertEqual(Esence_Items_Shop.objects.filter(category='name_effects').count(), 10)
+        self.assertEqual(Esence_Items_Shop.objects.filter(category='name_colors').count(), 10)
+
+    def test_equip_and_remove_name_effect_and_color_in_nastaveni_and_visibility_to_others(self):
+        from player_site_app.name_cosmetics_data import seed_name_cosmetics_to_db
+        seed_name_cosmetics_to_db()
+
+        fx_item = Esence_Items_Shop.objects.filter(category='name_effects', css_class='char-fx-blink').first()
+        col_item = Esence_Items_Shop.objects.filter(category='name_colors', css_class='char-col-prismatic').first()
+        self.assertIsNotNone(fx_item)
+        self.assertIsNotNone(col_item)
+
+        # Výchozí stav bez efektu a barvy: styled_name vrací čisté jméno jako bezpečný fallback
+        self.assertEqual(str(self.char1.styled_name), 'Drizzt DoUrden')
+
+        # Přidáme efekt a barvu do inventáře hráče 1
+        Esence_Items_Owners.objects.create(player=self.player1, item=fx_item)
+        Esence_Items_Owners.objects.create(player=self.player1, item=col_item)
+
+        self.client.force_login(self.user1)
+
+        # Aktivace efektu v Nastavení
+        res_fx = self.client.post(reverse('player_site_app:nastaveni'), {
+            'action': 'change_name_effect',
+            'effect_action': 'equip',
+            'item_id': fx_item.id,
+            'char_id': self.char1.id,
+        })
+        self.assertEqual(res_fx.status_code, 302)
+
+        # Aktivace barvy v Nastavení
+        res_col = self.client.post(reverse('player_site_app:nastaveni'), {
+            'action': 'change_name_color',
+            'color_action': 'equip',
+            'item_id': col_item.id,
+            'char_id': self.char1.id,
+        })
+        self.assertEqual(res_col.status_code, 302)
+
+        self.char1.refresh_from_db()
+        self.player1.refresh_from_db()
+        self.assertIn('char-fx-blink', str(self.char1.styled_name))
+        self.assertIn('char-col-prismatic', str(self.char1.styled_name))
+
+        # Kontrola, že efekt a barvu vidí i ostatní hráči (hráč 2) v přehledu družiny a na detailu postavy
+        self.client.force_login(self.user2)
+        res_all = self.client.get(reverse('player_site_app:all_chars'))
+        self.assertContains(res_all, 'char-fx-blink')
+        self.assertContains(res_all, 'char-col-prismatic')
+
+        res_detail = self.client.get(reverse('player_site_app:all_chars_detail', args=[self.char1.id]))
+        self.assertContains(res_detail, 'char-fx-blink')
+        self.assertContains(res_detail, 'char-col-prismatic')
+
+        # Odebrání efektu a barvy v Nastavení -> návrat na výchozí font a barvu
+        self.client.force_login(self.user1)
+        self.client.post(reverse('player_site_app:nastaveni'), {
+            'action': 'change_name_effect',
+            'effect_action': 'remove',
+            'char_id': self.char1.id,
+        })
+        self.client.post(reverse('player_site_app:nastaveni'), {
+            'action': 'change_name_color',
+            'color_action': 'remove',
+            'char_id': self.char1.id,
+        })
+        self.char1.refresh_from_db()
+        self.assertEqual(str(self.char1.styled_name), 'Drizzt DoUrden')
+
 
 
 

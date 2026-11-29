@@ -16,7 +16,7 @@
         <h1><span>📊</span> Detailní Statistiky Postavy</h1>
         <p class="atarax-header-subtitle">
             {% if character %}
-                Kompletní rozpis hodnot, atributů a modifikátorů pro <strong>{{ character.name }}</strong>
+                Kompletní rozpis hodnot, atributů a modifikátorů pro <strong>{{ character.styled_name }}</strong>
             {% else %}
                 Přehled vlastností, záchranných hodů a bojových čísel
             {% endif %}
@@ -28,7 +28,7 @@
 <div class="atarax-card">
     <div class="atarax-card-header">
         <h2 class="atarax-card-title">
-            <span>⚡</span> Základní vlastnosti ({{ character.name }})
+            <span>⚡</span> Základní vlastnosti ({{ character.styled_name }})
         </h2>
     </div>
 

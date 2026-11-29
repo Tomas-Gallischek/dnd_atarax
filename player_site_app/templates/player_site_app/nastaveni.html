@@ -50,7 +50,7 @@
                 <img src="{{ player.active_frame_url }}" alt="" class="char-avatar-frame" aria-hidden="true">
                 {% endif %}
             </span>
-            <span>{{ c.name }}</span>
+            <span>{{ c.styled_name }}</span>
             <small>({{ c.character_class|default:"Dobrodruh" }})</small>
         </a>
         {% endfor %}
@@ -70,7 +70,7 @@
                 <span>🛡️</span> 1. Profilová ikonka
             </h2>
             {% if character %}
-            <span class="settings-card-subtitle">Postava: <strong>{{ character.name }}</strong></span>
+            <span class="settings-card-subtitle">Postava: <strong>{{ character.styled_name }}</strong></span>
             {% endif %}
         </div>
 
@@ -318,12 +318,206 @@
     </div>
 
     <!-- ======================================================================
-         3. KARTA: ZMĚNA PŘIHLAŠOVACÍHO PIN KÓDU
+         3. KARTA: EFEKT A PÍSMO JMÉNA POSTAVY
+         ====================================================================== -->
+    <div class="atarax-card settings-card" id="cardNameEffect">
+        <div class="atarax-card-header">
+            <h2 class="atarax-card-title">
+                <span>✨</span> 3. Efekt a písmo jména postavy
+            </h2>
+            <span class="settings-card-subtitle">Viditelné všem hráčům v celé aplikaci</span>
+        </div>
+
+        <div class="settings-card-body">
+            <!-- Živý náhled jména postavy -->
+            <div class="settings-current-preview-box">
+                <div class="settings-preview-details" style="width: 100%;">
+                    <div class="settings-preview-title">Aktuální zobrazení jména postavy:</div>
+                    <div style="font-size: 1.55rem; margin: 8px 0 10px 0; padding: 10px 14px; background: rgba(10, 7, 18, 0.75); border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 10px;">
+                        {% if character %}
+                            {{ character.styled_name }}
+                        {% else %}
+                            <span class="char-styled-name {{ player.active_name_effect_class }} {{ player.active_name_color_class }}">{{ player.nickname|default:request.user.username }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="settings-preview-badge-wrap">
+                        {% if active_name_effect %}
+                            <span class="badge badge-purple">✨ Aktivní efekt: {{ active_name_effect.item.name }} ({{ active_name_effect.item.get_rarity_display }})</span>
+                        {% else %}
+                            <span class="badge badge-gray">Výchozí písmo (bez speciálního efektu)</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Možnost obnovit výchozí písmo -->
+            <div class="settings-frame-action-row" style="margin-bottom: 18px;">
+                <form method="post" action="{% url 'player_site_app:nastaveni' %}" style="display: inline-block;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="change_name_effect">
+                    <input type="hidden" name="effect_action" value="remove">
+                    {% if character %}<input type="hidden" name="char_id" value="{{ character.id }}">{% endif %}
+                    <button type="submit" class="btn {% if not active_name_effect %}btn-outline-sapphire disabled{% else %}btn-outline-danger{% endif %}" {% if not active_name_effect %}disabled title="Již používáte výchozí písmo"{% endif %}>
+                        <span>🔄</span> Obnovit výchozí písmo
+                    </button>
+                </form>
+            </div>
+
+            <!-- Výběr z vlastněných efektů a fontů jména -->
+            <h4 class="settings-subheading"><span>📜</span> Vlastněné efekty a fonty jména z Dungeon Shopu:</h4>
+            {% if owned_name_effects %}
+                <div class="settings-items-grid">
+                    {% for owner in owned_name_effects %}
+                    <div class="settings-item-card frame-card {% if active_name_effect and active_name_effect.item.id == owner.item.id %}selected{% endif %}" id="nameEffectCard-{{ owner.item.id }}">
+                        <div class="settings-item-img-wrap">
+                            {% if owner.item.image %}
+                            <img src="{{ owner.item.image.url }}" alt="{{ owner.item.name }}" class="settings-item-img">
+                            {% else %}
+                            <span class="settings-item-emoji">✨</span>
+                            {% endif %}
+                        </div>
+                        <div class="settings-item-name" title="{{ owner.item.name }}">{{ owner.item.name }}</div>
+                        <div style="font-size: 0.95rem; margin: 4px 0 6px 0; padding: 4px 6px; background: rgba(15, 11, 26, 0.8); border-radius: 6px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <span class="char-styled-name {{ owner.item.css_class }} {% if character %}{{ character.name_color_class }}{% else %}{{ player.active_name_color_class }}{% endif %}">
+                                {% if character %}{{ character.name }}{% else %}{{ player.nickname|default:"Hrdina" }}{% endif %}
+                            </span>
+                        </div>
+                        <span class="shop-rarity-pill pill-{{ owner.item.rarity }}">{{ owner.item.get_rarity_display }}</span>
+
+                        {% if active_name_effect and active_name_effect.item.id == owner.item.id %}
+                            <div class="settings-item-active-tag">✓ Aktivní</div>
+                        {% else %}
+                            <form method="post" action="{% url 'player_site_app:nastaveni' %}" style="margin-top: 8px;">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="change_name_effect">
+                                <input type="hidden" name="effect_action" value="equip">
+                                <input type="hidden" name="item_id" value="{{ owner.item.id }}">
+                                {% if character %}<input type="hidden" name="char_id" value="{{ character.id }}">{% endif %}
+                                <button type="submit" class="btn btn-sm btn-gold" style="width: 100%;">
+                                    <span>✨</span> Aktivovat
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="settings-empty-box">
+                    <span class="settings-empty-icon">✨</span>
+                    <h4>Zatím nemáte žádné efekty ani fonty jména</h4>
+                    <p>Efekty a písma na jméno postavy můžete získat otevřením truhel v Dungeon Shopu!</p>
+                    <a href="{% url 'player_site_app:dungeon_shop' %}" class="btn btn-sm btn-purple">
+                        <span>🛒</span> Přejít do Dungeon Shopu
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         4. KARTA: BARVA PÍSMA VE JMÉNĚ POSTAVY
+         ====================================================================== -->
+    <div class="atarax-card settings-card" id="cardNameColor">
+        <div class="atarax-card-header">
+            <h2 class="atarax-card-title">
+                <span>🎨</span> 4. Barva písma ve jméně postavy
+            </h2>
+            <span class="settings-card-subtitle">Viditelné všem hráčům v celé aplikaci</span>
+        </div>
+
+        <div class="settings-card-body">
+            <!-- Živý náhled barvy jména postavy -->
+            <div class="settings-current-preview-box">
+                <div class="settings-preview-details" style="width: 100%;">
+                    <div class="settings-preview-title">Aktuální barva jména postavy:</div>
+                    <div style="font-size: 1.55rem; margin: 8px 0 10px 0; padding: 10px 14px; background: rgba(10, 7, 18, 0.75); border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 10px;">
+                        {% if character %}
+                            {{ character.styled_name }}
+                        {% else %}
+                            <span class="char-styled-name {{ player.active_name_effect_class }} {{ player.active_name_color_class }}">{{ player.nickname|default:request.user.username }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="settings-preview-badge-wrap">
+                        {% if active_name_color %}
+                            <span class="badge badge-purple">🎨 Aktivní barva: {{ active_name_color.item.name }} ({{ active_name_color.item.get_rarity_display }})</span>
+                        {% else %}
+                            <span class="badge badge-gray">Výchozí barva jména</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Možnost obnovit výchozí barvu -->
+            <div class="settings-frame-action-row" style="margin-bottom: 18px;">
+                <form method="post" action="{% url 'player_site_app:nastaveni' %}" style="display: inline-block;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="change_name_color">
+                    <input type="hidden" name="color_action" value="remove">
+                    {% if character %}<input type="hidden" name="char_id" value="{{ character.id }}">{% endif %}
+                    <button type="submit" class="btn {% if not active_name_color %}btn-outline-sapphire disabled{% else %}btn-outline-danger{% endif %}" {% if not active_name_color %}disabled title="Již používáte výchozí barvu"{% endif %}>
+                        <span>🔄</span> Obnovit výchozí barvu
+                    </button>
+                </form>
+            </div>
+
+            <!-- Výběr z vlastněných barev jména -->
+            <h4 class="settings-subheading"><span>💎</span> Vlastněné barvy jména z Dungeon Shopu:</h4>
+            {% if owned_name_colors %}
+                <div class="settings-items-grid">
+                    {% for owner in owned_name_colors %}
+                    <div class="settings-item-card frame-card {% if active_name_color and active_name_color.item.id == owner.item.id %}selected{% endif %}" id="nameColorCard-{{ owner.item.id }}">
+                        <div class="settings-item-img-wrap">
+                            {% if owner.item.image %}
+                            <img src="{{ owner.item.image.url }}" alt="{{ owner.item.name }}" class="settings-item-img">
+                            {% else %}
+                            <span class="settings-item-emoji">🎨</span>
+                            {% endif %}
+                        </div>
+                        <div class="settings-item-name" title="{{ owner.item.name }}">{{ owner.item.name }}</div>
+                        <div style="font-size: 0.95rem; margin: 4px 0 6px 0; padding: 4px 6px; background: rgba(15, 11, 26, 0.8); border-radius: 6px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            <span class="char-styled-name {% if character %}{{ character.name_effect_class }}{% else %}{{ player.active_name_effect_class }}{% endif %} {{ owner.item.css_class }}">
+                                {% if character %}{{ character.name }}{% else %}{{ player.nickname|default:"Hrdina" }}{% endif %}
+                            </span>
+                        </div>
+                        <span class="shop-rarity-pill pill-{{ owner.item.rarity }}">{{ owner.item.get_rarity_display }}</span>
+
+                        {% if active_name_color and active_name_color.item.id == owner.item.id %}
+                            <div class="settings-item-active-tag">✓ Aktivní</div>
+                        {% else %}
+                            <form method="post" action="{% url 'player_site_app:nastaveni' %}" style="margin-top: 8px;">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="change_name_color">
+                                <input type="hidden" name="color_action" value="equip">
+                                <input type="hidden" name="item_id" value="{{ owner.item.id }}">
+                                {% if character %}<input type="hidden" name="char_id" value="{{ character.id }}">{% endif %}
+                                <button type="submit" class="btn btn-sm btn-gold" style="width: 100%;">
+                                    <span>🎨</span> Aktivovat
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="settings-empty-box">
+                    <span class="settings-empty-icon">🎨</span>
+                    <h4>Zatím nemáte žádné barvy písma jména</h4>
+                    <p>Barvy písma ve jméně postavy můžete získat otevřením truhel v Dungeon Shopu!</p>
+                    <a href="{% url 'player_site_app:dungeon_shop' %}" class="btn btn-sm btn-purple">
+                        <span>🛒</span> Přejít do Dungeon Shopu
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         5. KARTA: ZMĚNA PŘIHLAŠOVACÍHO PIN KÓDU
          ====================================================================== -->
     <div class="atarax-card settings-card" id="cardLoginPin">
         <div class="atarax-card-header">
             <h2 class="atarax-card-title">
-                <span>🗝️</span> 3. Změna přihlašovacího PIN kódu
+                <span>🗝️</span> 5. Změna přihlašovacího PIN kódu
             </h2>
             <span class="settings-card-subtitle">Zabezpečení účtu</span>
         </div>
@@ -373,12 +567,12 @@
     </div>
 
     <!-- ======================================================================
-         4. KARTA: ZMĚNA PŘIHLAŠOVACÍHO JMÉNA
+         6. KARTA: ZMĚNA PŘIHLAŠOVACÍHO JMÉNA
          ====================================================================== -->
     <div class="atarax-card settings-card" id="cardLoginUsername">
         <div class="atarax-card-header">
             <h2 class="atarax-card-title">
-                <span>👤</span> 4. Změna přihlašovacího jména
+                <span>👤</span> 6. Změna přihlašovacího jména
             </h2>
             <span class="settings-card-subtitle">Identita hráče</span>
         </div>
