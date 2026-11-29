@@ -21,43 +21,66 @@ import time
 import re
 
 
+def is_user_dm(request, fallback_player=None):
+    """Určí, zda je aktuálně přihlášený uživatel Dungeon Master (staff nebo admin)."""
+    if not request.user.is_authenticated:
+        return False
+    if request.user.is_staff:
+        return True
+    if fallback_player is not None and getattr(fallback_player, 'admin', False):
+        return True
+    logged_p = Player.objects.filter(user=request.user).only('id', 'admin').first()
+    return bool(logged_p and getattr(logged_p, 'admin', False))
+
+
 def get_player_and_character(request, char_id=None):
     """
     Pomocná funkce pro bezpečné získání profilu hráče a aktivní postavy.
     Zaručuje striktní izolaci dat pro běžné hráče, zatímco DM má možnost spravovat i skryté či cizí postavy.
+    Pokud je vybrána konkrétní postava (např. když DM prohlíží deník hráče), vrací jako `player`
+    vlastníka této postavy (`character.player`), aby se v Úspěších i Dungeon Shopu vždy zobrazoval
+    skutečný zůstatek Temné esence daného hráče z databáze.
     """
-    player, _ = Player.objects.get_or_create(user=request.user, defaults={'nickname': request.user.username})
-    is_dm = bool(request.user.is_staff or getattr(player, 'admin', False))
+    logged_player, _ = Player.objects.get_or_create(user=request.user, defaults={'nickname': request.user.username})
+    is_dm = bool(request.user.is_staff or getattr(logged_player, 'admin', False))
 
     if char_id:
         if is_dm:
-            character = get_object_or_404(Char_info, id=char_id)
+            character = get_object_or_404(Char_info.objects.select_related('player'), id=char_id)
         else:
-            character = get_object_or_404(Char_info, id=char_id, player=player)
+            character = get_object_or_404(Char_info.objects.select_related('player'), id=char_id, player=logged_player)
         request.session['active_char_id'] = character.id
-        return player, character
+        owner_player = character.player if (character and character.player) else logged_player
+        owner_player.refresh_from_db()
+        return owner_player, character
 
     session_char_id = request.session.get('active_char_id')
     if session_char_id:
         if is_dm:
-            character = Char_info.objects.filter(id=session_char_id).first()
+            character = Char_info.objects.select_related('player').filter(id=session_char_id).first()
         else:
-            character = Char_info.objects.filter(id=session_char_id, player=player).first()
+            character = Char_info.objects.select_related('player').filter(id=session_char_id, player=logged_player).first()
         if character:
-            return player, character
+            owner_player = character.player if character.player else logged_player
+            owner_player.refresh_from_db()
+            return owner_player, character
 
-    first_char = player.characters.first()
+    first_char = logged_player.characters.select_related('player').first()
     if first_char:
         request.session['active_char_id'] = first_char.id
-        return player, first_char
+        logged_player.refresh_from_db()
+        return logged_player, first_char
 
     if is_dm:
-        any_char = Char_info.objects.first()
+        any_char = Char_info.objects.select_related('player').first()
         if any_char:
             request.session['active_char_id'] = any_char.id
-            return player, any_char
+            owner_player = any_char.player if any_char.player else logged_player
+            owner_player.refresh_from_db()
+            return owner_player, any_char
 
-    return player, None
+    logged_player.refresh_from_db()
+    return logged_player, None
 
 
 
@@ -200,6 +223,11 @@ def index(request):
             user = selected_player.user
 
             login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+            first_owned_char = selected_player.characters.first()
+            if first_owned_char:
+                request.session['active_char_id'] = first_owned_char.id
+            else:
+                request.session.pop('active_char_id', None)
             role = "DM / Staff 🛡️" if user.is_staff else "Hráč 🧙"
             log_player("Přihlášení hráče přes profil a PIN", f"'{selected_player.nickname or user.username}' [{role}]")
             messages.success(request, f"Vítej ve hře, {selected_player.nickname or user.username}!")
@@ -289,7 +317,7 @@ def prehled_postav(request):
 def char_overview(request, char_id=None):
     """1. Přehled postavy - detail zvolené nebo aktivní postavy a její poznámky."""
     player, character = get_player_and_character(request, char_id)
-    is_dm = bool(request.user.is_staff or getattr(player, 'admin', False))
+    is_dm = is_user_dm(request, player)
     if character:
         character.recalculate_ac_from_equipment(force_reset_if_empty=False, skip_auto_log=True)
     notes = character.char_notes.all() if character else []
@@ -1537,7 +1565,7 @@ def char_stats_detail_view(request, char_id=None):
 def all_chars_view(request):
     """Zobrazí přehled postav všech hráčů (družiny) s možností přechodu na detail. Běžní hráči vidí POUZE veřejné postavy."""
     player, active_char = get_player_and_character(request)
-    is_dm = bool(request.user.is_staff or getattr(player, 'admin', False))
+    is_dm = is_user_dm(request, player)
 
     if is_dm:
         all_characters = Char_info.objects.select_related('player', 'player__user').order_by('name')
@@ -1571,7 +1599,7 @@ def all_chars_detail_view(request, char_id):
     - Pro běžné hráče: Skrytá postava (is_public=False) cizího hráče vrátí striktně 404.
     """
     player, active_char = get_player_and_character(request)
-    is_dm = bool(request.user.is_staff or getattr(player, 'admin', False))
+    is_dm = is_user_dm(request, player)
 
     if is_dm:
         target_character = get_object_or_404(Char_info.objects.select_related('player'), id=char_id)

@@ -14,7 +14,7 @@
     <div class="essence-box">
         <div>
             <div class="essence-label">Temná esence hráče</div>
-            <div class="essence-value">{{ player.temna_esence|default:0 }} <span class="essence-currency-unit">TE</span></div>
+            <div class="essence-value">{% if character and character.player %}{{ character.player.temna_esence|default:0 }}{% else %}{{ player.temna_esence|default:0 }}{% endif %} <span class="essence-currency-unit">TE</span></div>
         </div>
         <div class="essence-icon">🔮</div>
     </div>

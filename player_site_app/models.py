@@ -1128,8 +1128,8 @@ class Achivements_players(models.Model):
         if not self.Achivement:
             return
 
-        # Pokud není hráč přímo nastaven, zkusíme ho převzít z postavy
-        if not self.player and self.char and self.char.player:
+        # Pokud má záznam přiřazenou postavu, vlastníkem úspěchu i esence je vždy vlastník této postavy
+        if self.char and self.char.player:
             self.player = self.char.player
 
         tier_ranks = {

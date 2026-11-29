@@ -27,7 +27,7 @@
     <div class="essence-box">
         <div>
             <div class="essence-label">Temná esence</div>
-            <div class="essence-value">{{ player.temna_esence|default:0 }}</div>
+            <div class="essence-value">{% if character and character.player %}{{ character.player.temna_esence|default:0 }}{% else %}{{ player.temna_esence|default:0 }}{% endif %}</div>
         </div>
         <div class="essence-icon">🔮</div>
     </div>

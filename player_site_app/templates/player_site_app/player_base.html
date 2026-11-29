@@ -133,7 +133,7 @@
         </ul>
 
         <!-- Tlačítko pro administrátora - spravuje celkovou hru-->
-        {% if player.admin == True %}
+        {% if player.admin == True or request.user.is_staff %}
             <ul class="player-nav-list">
                 <li class="player-nav-item">
                     <a href="{% url 'dm_site_app:index_dashboard' %}" class="{% if current_page == 'index_dashboard' %}active{% endif %}">

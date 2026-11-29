@@ -1442,6 +1442,34 @@ class HpManagementToolTests(TestCase):
         self.player.refresh_from_db()
         self.assertEqual(self.player.temna_esence, 250 + 75)
 
+    def test_temna_esence_displayed_from_character_owner_in_achievements_and_shop(self):
+        # DM má vlastní temnou esenci = 1, zatímco hráč (vlastník postavy) má v DB 475 TE
+        self.dm_player.temna_esence = 1
+        self.dm_player.save()
+        self.player.temna_esence = 475
+        self.player.save()
+
+        # 1. Když DM otevře deník/úspěchy/shop postavy hráče, musí se zobrazit 475 TE (ne 1 TE od DM!)
+        self.client.force_login(self.dm_user)
+        res_ach = self.client.get(reverse('player_site_app:char_achivements_detail', args=[self.char.id]))
+        self.assertEqual(res_ach.status_code, 200)
+        self.assertContains(res_ach, '<div class="essence-value">475</div>')
+
+        res_shop = self.client.get(reverse('player_site_app:dungeon_shop'))
+        self.assertEqual(res_shop.status_code, 200)
+        self.assertContains(res_shop, '475 <span class="essence-currency-unit">TE</span>')
+
+        # 2. Když se přihlásí přímo hráč, vidí také svých 475 TE
+        self.client.force_login(self.player_user)
+        res_ach_player = self.client.get(reverse('player_site_app:char_achivements'))
+        self.assertEqual(res_ach_player.status_code, 200)
+        self.assertContains(res_ach_player, '<div class="essence-value">475</div>')
+
+        res_shop_player = self.client.get(reverse('player_site_app:dungeon_shop'))
+        self.assertEqual(res_shop_player.status_code, 200)
+        self.assertContains(res_shop_player, '475 <span class="essence-currency-unit">TE</span>')
+
+
 
 
 
