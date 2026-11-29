@@ -2370,7 +2370,7 @@ class NameCosmeticsChestAndSettingsTests(TestCase):
         self.assertNotContains(res_normal, 'inspirationRoyalHallBackdrop')
         self.assertNotContains(res_normal, 'inspiration-overview-active')
 
-        # 2. S aktivní inspirací (True)
+        # 2. S aktivní inspirací (True) - vidí ji jak samotný hráč, tak i ostatní běžní hráči v detailu družiny
         self.char1.inspiration = True
         self.char1.save()
         res_inspired = self.client.get(reverse('player_site_app:char_overview', args=[self.char1.id]))
@@ -2379,6 +2379,14 @@ class NameCosmeticsChestAndSettingsTests(TestCase):
         self.assertContains(res_inspired, 'inspiration-overview-active')
         self.assertContains(res_inspired, '♛ KRÁLOVSKÁ INSPIRACE ♛')
         self.assertContains(res_inspired, 'Drizzt DoUrden')
+
+        # 3. Běžný hráč bez admin práv (user2) si zobrazí profil postavy char1 v družině (all_chars_detail)
+        self.client.force_login(self.user2)
+        res_other_player = self.client.get(reverse('player_site_app:all_chars_detail', args=[self.char1.id]))
+        self.assertEqual(res_other_player.status_code, 200)
+        self.assertContains(res_other_player, 'inspirationRoyalHallBackdrop')
+        self.assertContains(res_other_player, 'inspiration-overview-active')
+        self.assertContains(res_other_player, '♛ KRÁLOVSKÁ INSPIRACE ♛')
 
 
 

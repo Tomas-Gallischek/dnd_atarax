@@ -2,7 +2,237 @@
 
 {% block title %}DnD Atarax - {{ target_char.name }} (Družina){% endblock %}
 
+{% block extra_player_head %}
+{% if target_char and target_char.inspiration %}
+<style>
+    /* ==========================================================================
+       HONOSNÝ ASTROLOGICKO-KRÁLOVSKÝ DESIGN PROFILU POSTAVY S INSPIRACÍ
+       Viditelný i všem ostatním hráčům při nahlédnutí do profilu v družině.
+       ========================================================================== */
+    body,
+    body.has-inspiration-theme {
+        background-color: #080501 !important;
+        background-image: none !important;
+    }
+
+    .inspiration-royal-hall-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        overflow: hidden;
+        background: #080501;
+    }
+
+    .inspiration-royal-hall-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+
+    .player-page-body {
+        position: relative;
+        z-index: 1;
+    }
+
+    .char-overview-theme-scope,
+    .inspiration-overview-active,
+    .inspiration-overview-active .atarax-page-header,
+    .inspiration-overview-active .dm-secret-character-banner {
+        position: relative;
+        z-index: 2;
+    }
+
+    .inspiration-overview-active .atarax-page-header {
+        border-bottom: 1px solid rgba(251, 191, 36, 0.45) !important;
+        box-shadow: 0 8px 24px -12px rgba(245, 158, 11, 0.25);
+    }
+
+    .inspiration-overview-active .char-avatar-hero {
+        border-color: #fbbf24 !important;
+        box-shadow: 0 0 22px rgba(251, 191, 36, 0.45), 0 4px 14px rgba(0, 0, 0, 0.8) !important;
+    }
+
+    .inspiration-overview-active .atarax-header-subtitle {
+        color: #f3d078 !important;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .inspiration-overview-active .stat-label,
+    .inspiration-overview-active .char-identity-label,
+    .inspiration-overview-active .ability-title,
+    .inspiration-overview-active .hero-substat-box > span:first-child {
+        color: #ebd084 !important;
+        letter-spacing: 0.02em;
+    }
+
+    .inspiration-overview-active .stat-sub {
+        color: #c8a95b !important;
+    }
+
+    .inspiration-overview-active .atarax-card-title {
+        color: #fde68a !important;
+        text-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
+    }
+
+    .inspiration-overview-active .atarax-card,
+    .inspiration-overview-active .combat-stat-pill,
+    .inspiration-overview-active .hero-substat-box {
+        background: linear-gradient(145deg, rgba(28, 20, 7, 0.84), rgba(16, 12, 4, 0.88)) !important;
+        border-color: rgba(234, 179, 8, 0.38) !important;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.14) !important;
+    }
+
+    .inspiration-overview-active .atarax-card-header {
+        border-bottom-color: rgba(234, 179, 8, 0.28) !important;
+    }
+
+    .inspiration-overview-active .char-identity-table td {
+        border-bottom-color: rgba(234, 179, 8, 0.16) !important;
+    }
+
+    .inspiration-overview-active .ability-card {
+        background: linear-gradient(160deg, rgba(38, 28, 10, 0.85), rgba(20, 15, 6, 0.9)) !important;
+        border-color: rgba(234, 179, 8, 0.42) !important;
+        box-shadow: inset 0 0 12px rgba(245, 158, 11, 0.1) !important;
+    }
+
+    .inspiration-overview-active .ability-score {
+        color: #fef08a !important;
+    }
+
+    .inspiration-overview-active .hero-substat-inspiration-active {
+        background: linear-gradient(135deg, rgba(69, 42, 8, 0.88), rgba(36, 23, 5, 0.92)) !important;
+        border-color: rgba(250, 204, 21, 0.72) !important;
+        box-shadow: 0 0 18px rgba(245, 158, 11, 0.28), inset 0 0 10px rgba(254, 240, 138, 0.12) !important;
+    }
+</style>
+{% endif %}
+{% endblock %}
+
 {% block player_content %}
+{% if target_char and target_char.inspiration %}
+<!-- Pevné astrologicko-královské pozadí pro ostatní hráče při prohlížení profilu s Inspirací -->
+<div class="inspiration-royal-hall-backdrop" id="inspirationRoyalHallBackdrop" aria-hidden="true">
+    <svg class="inspiration-royal-hall-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+        <defs>
+            <radialGradient id="astroBg" cx="50%" cy="24%" r="78%">
+                <stop offset="0%" stop-color="#332208" stop-opacity="1"/>
+                <stop offset="40%" stop-color="#1c1304" stop-opacity="1"/>
+                <stop offset="78%" stop-color="#0d0902" stop-opacity="1"/>
+                <stop offset="100%" stop-color="#060401" stop-opacity="1"/>
+            </radialGradient>
+            <radialGradient id="zenithAura" cx="50%" cy="6%" r="55%">
+                <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.26"/>
+                <stop offset="50%" stop-color="#d97706" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="royalGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="50%" stop-color="#fef9c3"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
+            </linearGradient>
+            <linearGradient id="astroArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0.85"/>
+                <stop offset="50%" stop-color="#eab308" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#b45309" stop-opacity="0.25"/>
+            </linearGradient>
+            <filter id="titleGlow" x="-25%" y="-40%" width="150%" height="180%">
+                <feGaussianBlur stdDeviation="5" result="blur1"/>
+                <feGaussianBlur stdDeviation="12" result="blur2"/>
+                <feMerge>
+                    <feMergeNode in="blur2"/>
+                    <feMergeNode in="blur1"/>
+                    <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
+            <filter id="starGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
+        </defs>
+
+        <rect width="1920" height="1080" fill="url(#astroBg)"/>
+        <rect width="1920" height="1080" fill="url(#zenithAura)"/>
+
+        <g stroke="url(#astroArcGrad)" fill="none" opacity="0.32">
+            <rect x="32" y="22" width="1856" height="1036" rx="16" stroke-width="1.5"/>
+            <path d="M 32 70 L 80 22 M 1888 70 L 1840 22 M 32 1010 L 80 1058 M 1888 1010 L 1840 1058" stroke-width="1.2"/>
+        </g>
+
+        <g stroke="url(#astroArcGrad)" fill="none" opacity="0.24">
+            <path d="M 80 390 Q 520 55 960 55 Q 1400 55 1840 390" stroke-width="1.8"/>
+            <path d="M 140 430 Q 540 95 960 95 Q 1380 95 1780 430" stroke-width="1" stroke-dasharray="10 8"/>
+            <circle cx="960" cy="490" r="390" stroke-width="1.4"/>
+            <circle cx="960" cy="490" r="368" stroke-width="0.9" stroke-dasharray="4 10"/>
+            <circle cx="960" cy="490" r="275" stroke-width="1"/>
+            <circle cx="960" cy="490" r="180" stroke-width="0.8" stroke-dasharray="6 8"/>
+            <line x1="960" y1="100" x2="960" y2="880" stroke-width="0.8" stroke-dasharray="6 10"/>
+            <line x1="570" y1="490" x2="1350" y2="490" stroke-width="0.8" stroke-dasharray="6 10"/>
+            <line x1="684" y1="214" x2="1236" y2="766" stroke-width="0.6" stroke-dasharray="4 12"/>
+            <line x1="1236" y1="214" x2="684" y2="766" stroke-width="0.6" stroke-dasharray="4 12"/>
+            <line x1="108" y1="80" x2="108" y2="1000" stroke-width="1"/>
+            <line x1="1812" y1="80" x2="1812" y2="1000" stroke-width="1"/>
+        </g>
+
+        <g stroke="#fde047" fill="#fef08a" opacity="0.32" filter="url(#starGlow)">
+            <polyline points="260,210 330,175 390,225 455,190" fill="none" stroke-width="1" stroke-dasharray="3 4"/>
+            <circle cx="260" cy="210" r="3"/>
+            <circle cx="330" cy="175" r="4"/>
+            <circle cx="390" cy="225" r="2.5"/>
+            <circle cx="455" cy="190" r="3.5"/>
+
+            <polyline points="1660,210 1590,175 1530,225 1465,190" fill="none" stroke-width="1" stroke-dasharray="3 4"/>
+            <circle cx="1660" cy="210" r="3"/>
+            <circle cx="1590" cy="175" r="4"/>
+            <circle cx="1530" cy="225" r="2.5"/>
+            <circle cx="1465" cy="190" r="3.5"/>
+
+            <polygon points="960,92 964,100 972,104 964,108 960,116 956,108 948,104 956,100"/>
+            <polygon points="570,482 573,487 578,490 573,493 570,498 567,493 562,490 567,487"/>
+            <polygon points="1350,482 1353,487 1358,490 1353,493 1350,498 1347,493 1342,490 1347,487"/>
+        </g>
+
+        <g transform="translate(960, 295)" opacity="0.18" filter="url(#starGlow)">
+            <circle cx="0" cy="0" r="115" fill="none" stroke="url(#royalGold)" stroke-width="1.2" stroke-dasharray="6 6"/>
+            <path d="M -85 28 L -102 -28 L -48 6 L 0 -54 L 48 6 L 102 -28 L 85 28 Z"
+                  fill="url(#royalGold)" fill-opacity="0.30" stroke="url(#royalGold)" stroke-width="2.5" stroke-linejoin="round"/>
+            <rect x="-85" y="35" width="170" height="13" rx="4"
+                  fill="url(#royalGold)" fill-opacity="0.45" stroke="url(#royalGold)" stroke-width="2"/>
+            <circle cx="0" cy="-64" r="6" fill="#fef9c3"/>
+            <circle cx="-105" cy="-35" r="4.5" fill="#fef08a"/>
+            <circle cx="105" cy="-35" r="4.5" fill="#fef08a"/>
+            <polygon points="0,-6 8,7 0,20 -8,7" fill="#fef9c3"/>
+        </g>
+
+        <g filter="url(#titleGlow)">
+            <path d="M 520 34 L 1400 34 L 1425 56 L 1400 78 L 520 78 L 495 56 Z"
+                  fill="#140d02" fill-opacity="0.72" stroke="url(#royalGold)" stroke-width="1.6" stroke-opacity="0.55"/>
+            <text x="960" y="65"
+                  text-anchor="middle"
+                  fill="url(#royalGold)"
+                  font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
+                  font-size="27"
+                  font-weight="900"
+                  letter-spacing="16"
+                  opacity="0.90">♛ KRÁLOVSKÁ INSPIRACE ♛</text>
+        </g>
+
+        <g opacity="0.28" filter="url(#starGlow)" fill="url(#royalGold)" font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif" font-weight="800">
+            <text x="72" y="540" text-anchor="middle" transform="rotate(-90 72 540)" font-size="20" letter-spacing="16">✦ KRÁLOVSKÁ INSPIRACE ✦</text>
+            <text x="1848" y="540" text-anchor="middle" transform="rotate(90 1848 540)" font-size="20" letter-spacing="16">✦ KRÁLOVSKÁ INSPIRACE ✦</text>
+        </g>
+    </svg>
+</div>
+<script>
+    document.body.classList.add('has-inspiration-theme');
+</script>
+{% endif %}
+
+<div class="char-overview-theme-scope {% if target_char and target_char.inspiration %}inspiration-overview-active{% endif %}">
 <div class="atarax-page-header char-header-with-avatar">
     <div class="char-header-avatar-wrap">
         <img src="{{ target_char.profile_image_url }}" alt="{{ target_char.name }}" class="char-avatar char-avatar-hero">
@@ -118,10 +348,10 @@
         <span class="badge badge-sapphire" style="font-size: 1.05rem; font-weight: 700;">{{ target_char.passive_perception }}</span>
     </div>
 
-    <div class="hero-substat-box" style="flex: 1 1 200px; background: var(--bg-card-elevated, rgba(255, 255, 255, 0.03)); border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-md, 8px); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;">
+    <div class="hero-substat-box {% if target_char.inspiration %}hero-substat-inspiration-active{% endif %}" style="flex: 1 1 200px; background: var(--bg-card-elevated, rgba(255, 255, 255, 0.03)); border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-md, 8px); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;">
         <span style="font-size: 0.9rem; color: #94a3b8;">✨ Inspirace:</span>
         {% if target_char.inspiration %}
-        <span class="badge badge-gold" style="font-size: 0.95rem; font-weight: 700;">⭐ Aktivní</span>
+        <span class="badge badge-gold" style="font-size: 0.95rem; font-weight: 700;">👑 Aktivní (Ano)</span>
         {% else %}
         <span class="badge" style="background: rgba(255, 255, 255, 0.08); color: #94a3b8; font-size: 0.9rem;">Neaktivní (Ne)</span>
         {% endif %}
@@ -458,5 +688,6 @@ function togglePublicStoryExpansion(storyId) {
     <a href="{% url 'player_site_app:all_chars' %}" class="btn btn-outline-sapphire">
         &larr; Zpět na seznam družiny
     </a>
+</div>
 </div>
 {% endblock %}
