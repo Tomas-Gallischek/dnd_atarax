@@ -1,186 +1,149 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <!-- Hluboké černo-zlaté pozadí královské síně -->
-    <radialGradient id="hallGlow" cx="50%" cy="28%" r="72%">
-      <stop offset="0%" stop-color="#3a280a" stop-opacity="1"/>
-      <stop offset="38%" stop-color="#1f1505" stop-opacity="1"/>
-      <stop offset="75%" stop-color="#100b03" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#070502" stop-opacity="1"/>
+    <!-- Hluboké černo-zlaté astrologické pozadí -->
+    <radialGradient id="astroBg" cx="50%" cy="24%" r="78%">
+      <stop offset="0%" stop-color="#332208" stop-opacity="1"/>
+      <stop offset="40%" stop-color="#1c1304" stop-opacity="1"/>
+      <stop offset="78%" stop-color="#0d0902" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#060401" stop-opacity="1"/>
     </radialGradient>
 
-    <radialGradient id="sunbeamGlow" cx="50%" cy="0%" r="65%">
-      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.28"/>
-      <stop offset="45%" stop-color="#d97706" stop-opacity="0.10"/>
+    <radialGradient id="zenithAura" cx="50%" cy="6%" r="55%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.26"/>
+      <stop offset="50%" stop-color="#d97706" stop-opacity="0.08"/>
       <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
 
-    <linearGradient id="goldEngrave" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fef08a"/>
-      <stop offset="35%" stop-color="#eab308"/>
-      <stop offset="70%" stop-color="#b45309"/>
-      <stop offset="100%" stop-color="#fde047"/>
+    <linearGradient id="royalGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#fef9c3"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
     </linearGradient>
 
-    <linearGradient id="goldPillar" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#451a03" stop-opacity="0.25"/>
-      <stop offset="50%" stop-color="#eab308" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#451a03" stop-opacity="0.25"/>
+    <linearGradient id="astroArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#eab308" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0.25"/>
     </linearGradient>
 
-    <linearGradient id="goldFadeV" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.35"/>
-      <stop offset="50%" stop-color="#d97706" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#78350f" stop-opacity="0.05"/>
-    </linearGradient>
+    <filter id="titleGlow" x="-25%" y="-40%" width="150%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur1"/>
+      <feGaussianBlur stdDeviation="12" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
 
-    <filter id="softGoldGlow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
-      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    <filter id="starGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
     </filter>
   </defs>
 
-  <!-- Základní plátno zlaté síně -->
-  <rect width="1920" height="1080" fill="url(#hallGlow)"/>
-  <rect width="1920" height="1080" fill="url(#sunbeamGlow)"/>
+  <!-- 1. Základní plátno -->
+  <rect width="1920" height="1080" fill="url(#astroBg)"/>
+  <rect width="1920" height="1080" fill="url(#zenithAura)"/>
 
-  <!-- Paprsky světla dopadající do trůnního sálu -->
-  <g opacity="0.12" fill="url(#goldFadeV)">
-    <polygon points="960,0 260,1080 480,1080"/>
-    <polygon points="960,0 640,1080 860,1080"/>
-    <polygon points="960,0 1060,1080 1280,1080"/>
-    <polygon points="960,0 1440,1080 1660,1080"/>
+  <!-- 2. Čistý vnější astrologický rám -->
+  <g stroke="url(#astroArcGrad)" fill="none" opacity="0.32">
+    <rect x="32" y="22" width="1856" height="1036" rx="16" stroke-width="1.5"/>
+    <!-- Rohové hvězdné značky -->
+    <path d="M 32 70 L 80 22 M 1888 70 L 1840 22 M 32 1010 L 80 1058 M 1888 1010 L 1840 1058" stroke-width="1.2"/>
   </g>
 
-  <!-- Gotické / královské klenby a sloupy zlaté síně po stranách -->
-  <g stroke="url(#goldEngrave)" fill="none" opacity="0.24">
-    <!-- Levé sloupy a klenby -->
-    <rect x="70" y="0" width="54" height="1080" fill="url(#goldPillar)" stroke-width="1.5"/>
-    <line x1="84" y1="0" x2="84" y2="1080" stroke-width="1"/>
-    <line x1="110" y1="0" x2="110" y2="1080" stroke-width="1"/>
+  <!-- 3. ASTROLOGICKÉ OBLOUKY, DRÁHY A SOUHVĚZDÍ (čisté, vzdušné linie) -->
+  <g stroke="url(#astroArcGrad)" fill="none" opacity="0.24">
+    <!-- Velká nebeská klenba -->
+    <path d="M 80 390 Q 520 55 960 55 Q 1400 55 1840 390" stroke-width="1.8"/>
+    <path d="M 140 430 Q 540 95 960 95 Q 1380 95 1780 430" stroke-width="1" stroke-dasharray="10 8"/>
 
-    <rect x="230" y="0" width="44" height="1080" fill="url(#goldPillar)" stroke-width="1.2"/>
-    <line x1="244" y1="0" x2="244" y2="1080" stroke-width="0.8"/>
-    <line x1="260" y1="0" x2="260" y2="1080" stroke-width="0.8"/>
+    <!-- Centrální astrolábové kružnice -->
+    <circle cx="960" cy="490" r="390" stroke-width="1.4"/>
+    <circle cx="960" cy="490" r="368" stroke-width="0.9" stroke-dasharray="4 10"/>
+    <circle cx="960" cy="490" r="275" stroke-width="1"/>
+    <circle cx="960" cy="490" r="180" stroke-width="0.8" stroke-dasharray="6 8"/>
 
-    <!-- Pravé sloupy a klenby -->
-    <rect x="1796" y="0" width="54" height="1080" fill="url(#goldPillar)" stroke-width="1.5"/>
-    <line x1="1810" y1="0" x2="1810" y2="1080" stroke-width="1"/>
-    <line x1="1836" y1="0" x2="1836" y2="1080" stroke-width="1"/>
+    <!-- Jemné poledníky astrolábu -->
+    <line x1="960" y1="100" x2="960" y2="880" stroke-width="0.8" stroke-dasharray="6 10"/>
+    <line x1="570" y1="490" x2="1350" y2="490" stroke-width="0.8" stroke-dasharray="6 10"/>
+    <line x1="684" y1="214" x2="1236" y2="766" stroke-width="0.6" stroke-dasharray="4 12"/>
+    <line x1="1236" y1="214" x2="684" y2="766" stroke-width="0.6" stroke-dasharray="4 12"/>
 
-    <rect x="1646" y="0" width="44" height="1080" fill="url(#goldPillar)" stroke-width="1.2"/>
-    <line x1="1660" y1="0" x2="1660" y2="1080" stroke-width="0.8"/>
-    <line x1="1676" y1="0" x2="1676" y2="1080" stroke-width="0.8"/>
-
-    <!-- Klenuté oblouky síně -->
-    <path d="M 97 340 Q 500 30 960 18 Q 1420 30 1823 340" stroke-width="2.5"/>
-    <path d="M 97 365 Q 500 55 960 42 Q 1420 55 1823 365" stroke-width="1.2" stroke-dasharray="10 6"/>
-    <path d="M 252 460 Q 600 110 960 95 Q 1320 110 1668 460" stroke-width="1.8"/>
+    <!-- Jemné postranní vertikální linie -->
+    <line x1="108" y1="80" x2="108" y2="1000" stroke-width="1"/>
+    <line x1="1812" y1="80" x2="1812" y2="1000" stroke-width="1"/>
   </g>
 
-  <!-- Ornamentální zlatý rám síně -->
-  <g stroke="url(#goldEngrave)" fill="none" opacity="0.28">
-    <rect x="36" y="28" width="1848" height="1024" rx="18" stroke-width="2"/>
-    <rect x="48" y="40" width="1824" height="1000" rx="12" stroke-width="1" stroke-dasharray="12 6"/>
+  <!-- 4. JEMNÉ HVĚZDNÉ KONSTELACE PO STRANÁCH -->
+  <g stroke="#fde047" fill="#fef08a" opacity="0.32" filter="url(#starGlow)">
+    <!-- Levé souhvězdí -->
+    <polyline points="260,210 330,175 390,225 455,190" fill="none" stroke-width="1" stroke-dasharray="3 4"/>
+    <circle cx="260" cy="210" r="3"/>
+    <circle cx="330" cy="175" r="4"/>
+    <circle cx="390" cy="225" r="2.5"/>
+    <circle cx="455" cy="190" r="3.5"/>
+
+    <!-- Pravé souhvězdí -->
+    <polyline points="1660,210 1590,175 1530,225 1465,190" fill="none" stroke-width="1" stroke-dasharray="3 4"/>
+    <circle cx="1660" cy="210" r="3"/>
+    <circle cx="1590" cy="175" r="4"/>
+    <circle cx="1530" cy="225" r="2.5"/>
+    <circle cx="1465" cy="190" r="3.5"/>
+
+    <!-- Hvězdy na oběžné dráze astrolábu -->
+    <polygon points="960,92 964,100 972,104 964,108 960,116 956,108 948,104 956,100"/>
+    <polygon points="570,482 573,487 578,490 573,493 570,498 567,493 562,490 567,487"/>
+    <polygon points="1350,482 1353,487 1358,490 1353,493 1350,498 1347,493 1342,490 1347,487"/>
   </g>
 
-  <!-- CENTRÁLNÍ MONUMENTÁLNÍ EMBLÉM: KRÁLOVSKÝ TRŮN, KORUNA A VYRYTÝ NÁPIS INSPIRACE -->
-  <g transform="translate(960, 520)" opacity="0.23">
-    <!-- Posvátné kružnice kolem trůnu -->
-    <circle cx="0" cy="-20" r="390" fill="none" stroke="url(#goldEngrave)" stroke-width="2"/>
-    <circle cx="0" cy="-20" r="372" fill="none" stroke="url(#goldEngrave)" stroke-width="1.2" stroke-dasharray="8 6"/>
-    <circle cx="0" cy="-20" r="310" fill="none" stroke="url(#goldEngrave)" stroke-width="1.5"/>
-
-    <!-- Paprsky svatozáře za trůnem -->
-    <g stroke="url(#goldEngrave)" stroke-width="1.5" opacity="0.65">
-      <line x1="0" y1="-390" x2="0" y2="-445"/>
-      <line x1="195" y1="-355" x2="225" y2="-405"/>
-      <line x1="-195" y1="-355" x2="-225" y2="-405"/>
-      <line x1="335" y1="-215" x2="385" y2="-245"/>
-      <line x1="-335" y1="-215" x2="-385" y2="-245"/>
-      <line x1="390" y1="-20" x2="450" y2="-20"/>
-      <line x1="-390" y1="-20" x2="-450" y2="-20"/>
-    </g>
-
-    <!-- Vavřínový věnec po stranách -->
-    <path d="M -260 150 C -340 20, -320 -170, -170 -280" fill="none" stroke="url(#goldEngrave)" stroke-width="3"/>
-    <path d="M 260 150 C 340 20, 320 -170, 170 -280" fill="none" stroke="url(#goldEngrave)" stroke-width="3"/>
-
-    <!-- SILUETA MONUMENTÁLNÍHO KRÁLOVSKÉHO TRŮNU -->
-    <g stroke="url(#goldEngrave)" stroke-width="2.5" fill="#2a1c05" fill-opacity="0.45">
-      <!-- Stupně pod trůnem -->
-      <rect x="-240" y="195" width="480" height="22" rx="4"/>
-      <rect x="-195" y="173" width="390" height="22" rx="4"/>
-      <rect x="-150" y="151" width="300" height="22" rx="4"/>
-
-      <!-- Vysoké gotické opěradlo trůnu -->
-      <path d="M -115 151 L -115 -110 L -75 -170 L 0 -225 L 75 -170 L 115 -110 L 115 151 Z"/>
-      <!-- Vnitřní klenba opěradla -->
-      <path d="M -88 140 L -88 -95 L 0 -185 L 88 -95 L 88 140 Z" fill="none" stroke-width="1.6"/>
-      <!-- Područky a sedadlo trůnu -->
-      <rect x="-145" y="30" width="35" height="121" rx="4"/>
-      <rect x="110" y="30" width="35" height="121" rx="4"/>
-      <rect x="-115" y="75" width="230" height="32" rx="3"/>
-    </g>
-
-    <!-- KRÁLOVSKÁ KORUNA NAD TRŮNEM -->
-    <g transform="translate(0, -275)" filter="url(#softGoldGlow)">
-      <path d="M -105 35 L -125 -35 L -62 5 L 0 -65 L 62 5 L 125 -35 L 105 35 Z"
-            fill="url(#goldEngrave)" fill-opacity="0.38" stroke="url(#goldEngrave)" stroke-width="3.2"/>
-      <rect x="-105" y="42" width="210" height="18" rx="5" fill="url(#goldEngrave)" fill-opacity="0.5" stroke="url(#goldEngrave)" stroke-width="2.2"/>
-      <!-- Drahokamy v koruně -->
-      <circle cx="0" cy="-75" r="8" fill="#fef08a"/>
-      <circle cx="-128" cy="-43" r="6" fill="#fef08a"/>
-      <circle cx="128" cy="-43" r="6" fill="#fef08a"/>
-      <polygon points="0,-5 12,12 0,28 -12,12" fill="#fef08a"/>
-      <circle cx="-58" cy="18" r="6" fill="#fde047"/>
-      <circle cx="58" cy="18" r="6" fill="#fde047"/>
-    </g>
-
-    <!-- VYRYTÁ KAMENNÁ / ZLATÁ DESKA S NÁPISEM "INSPIRACE" -->
-    <g transform="translate(0, 285)" filter="url(#softGoldGlow)">
-      <path d="M -390 -42 L 390 -42 L 420 0 L 390 42 L -390 42 L -420 0 Z"
-            fill="#171003" fill-opacity="0.85" stroke="url(#goldEngrave)" stroke-width="3"/>
-      <path d="M -376 -32 L 376 -32 L 400 0 L 376 32 L -376 32 L -400 0 Z"
-            fill="none" stroke="url(#goldEngrave)" stroke-width="1.2" stroke-dasharray="8 4"/>
-      <text x="0" y="15"
-            text-anchor="middle"
-            fill="url(#goldEngrave)"
-            font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
-            font-size="44"
-            font-weight="900"
-            letter-spacing="18">✦ INSPIRACE ✦</text>
-    </g>
+  <!-- 5. JEDINÁ ELEGANTNÍ KRÁLOVSKÁ KORUNA V SRDCI ASTROLÁBU (decentní vodoznak) -->
+  <g transform="translate(960, 295)" opacity="0.18" filter="url(#starGlow)">
+    <!-- Svatozář za korunou -->
+    <circle cx="0" cy="0" r="115" fill="none" stroke="url(#royalGold)" stroke-width="1.2" stroke-dasharray="6 6"/>
+    <!-- Silueta jedné královské koruny -->
+    <path d="M -85 28 L -102 -28 L -48 6 L 0 -54 L 48 6 L 102 -28 L 85 28 Z"
+          fill="url(#royalGold)" fill-opacity="0.30" stroke="url(#royalGold)" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="-85" y="35" width="170" height="13" rx="4"
+          fill="url(#royalGold)" fill-opacity="0.45" stroke="url(#royalGold)" stroke-width="2"/>
+    <!-- Hvězdné drahokamy na vrcholech koruny -->
+    <circle cx="0" cy="-64" r="6" fill="#fef9c3"/>
+    <circle cx="-105" cy="-35" r="4.5" fill="#fef08a"/>
+    <circle cx="105" cy="-35" r="4.5" fill="#fef08a"/>
+    <polygon points="0,-6 8,7 0,20 -8,7" fill="#fef9c3"/>
   </g>
 
-  <!-- Vodoznakové vyryté nápisy INSPIRACE v horní a boční klenbě sálu (viditelné i kolem karet deníku) -->
-  <g opacity="0.16" filter="url(#softGoldGlow)">
-    <!-- Horní klenbový nápis -->
-    <text x="960" y="72"
+  <!-- 6. ZVÝRAZNĚNÝ HLAVNÍ NÁPIS "KRÁLOVSKÁ INSPIRACE" NAHOŘE V KLENBĚ -->
+  <g filter="url(#titleGlow)">
+    <!-- Jemná podkladová stuha / kartuš pro perfektní čitelnost nápisu -->
+    <path d="M 520 34 L 1400 34 L 1425 56 L 1400 78 L 520 78 L 495 56 Z"
+          fill="#140d02" fill-opacity="0.72" stroke="url(#royalGold)" stroke-width="1.6" stroke-opacity="0.55"/>
+    <text x="960" y="65"
           text-anchor="middle"
-          fill="url(#goldEngrave)"
+          fill="url(#royalGold)"
           font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
-          font-size="26"
+          font-size="27"
           font-weight="900"
-          letter-spacing="22">♛ KRÁLOVSKÁ INSPIRACE ♛</text>
+          letter-spacing="16"
+          opacity="0.88">♛ KRÁLOVSKÁ INSPIRACE ♛</text>
+  </g>
 
-    <!-- Levý svislý vyrytý nápis na sloupu (pro široké obrazovky kolem karet) -->
-    <text x="165" y="540"
+  <!-- 7. ČISTÉ POSTRANNÍ NÁPISY (pouze jeden na každé straně) -->
+  <g opacity="0.28" filter="url(#starGlow)" fill="url(#royalGold)" font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif" font-weight="800">
+    <text x="72" y="540"
           text-anchor="middle"
-          transform="rotate(-90 165 540)"
-          fill="url(#goldEngrave)"
-          font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
-          font-size="28"
-          font-weight="900"
-          letter-spacing="20">✦ INSPIRACE ✦</text>
+          transform="rotate(-90 72 540)"
+          font-size="20"
+          letter-spacing="16">✦ KRÁLOVSKÁ INSPIRACE ✦</text>
 
-    <!-- Pravý svislý vyrytý nápis na sloupu -->
-    <text x="1755" y="540"
+    <text x="1848" y="540"
           text-anchor="middle"
-          transform="rotate(90 1755 540)"
-          fill="url(#goldEngrave)"
-          font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
-          font-size="28"
-          font-weight="900"
-          letter-spacing="20">✦ INSPIRACE ✦</text>
+          transform="rotate(90 1848 540)"
+          font-size="20"
+          letter-spacing="16">✦ KRÁLOVSKÁ INSPIRACE ✦</text>
   </g>
 </svg>

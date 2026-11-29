@@ -6,39 +6,28 @@
 {% if character and character.inspiration %}
 <style>
     /* ==========================================================================
-       HONOSNÝ ZLATÝ DESIGN HLAVNÍHO PŘEHLEDU POSTAVY S AKTIVNÍ INSPIRACÍ
-       Zachovává 100% stejné rozložení i funkčnost, mění pozadí na Zlatou síň
-       s trůnem, korunou a vyrytým nápisem INSPIRACE a ladí popisky do zlata.
+       HONOSNÝ ASTROLOGICKO-KRÁLOVSKÝ DESIGN PŘEHLEDU POSTAVY S INSPIRACÍ
+       Zachovává 100% stejné rozložení, viditelnost všech prvků i funkčnost.
        ========================================================================== */
     body,
     body.has-inspiration-theme {
-        background-color: #0e0a03 !important;
-        background-image:
-            radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.24) 0%, rgba(180, 83, 9, 0.08) 48%, transparent 75%),
-            linear-gradient(180deg, rgba(20, 14, 4, 0.72) 0%, rgba(12, 8, 2, 0.84) 100%),
-            url("/static/img/inspiration_throne_bg.svg") !important;
-        background-position: center top !important;
-        background-size: cover !important;
-        background-repeat: no-repeat !important;
-        background-attachment: fixed !important;
+        background-color: #080501 !important;
+        background-image: none !important;
     }
 
     .inspiration-royal-hall-backdrop {
         position: fixed;
         inset: 0;
-        z-index: 0;
+        z-index: -1;
         pointer-events: none;
         overflow: hidden;
-        background:
-            radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.16) 0%, rgba(180, 83, 9, 0.06) 45%, rgba(8, 6, 2, 0.88) 100%),
-            url("/static/img/inspiration_throne_bg.svg") center top / cover no-repeat;
+        background: #080501;
     }
 
     .inspiration-royal-hall-svg {
         width: 100%;
         height: 100%;
-        object-fit: cover;
-        opacity: 0.9;
+        display: block;
     }
 
     .player-page-body {
@@ -46,9 +35,19 @@
         z-index: 1;
     }
 
+    /* Zajištění, že veškerý obsah profilu (včetně hlavičky, jména, tlačítek a DM banneru)
+       je vždy vykreslen nad pozadím a nikdy nemůže zmizet */
+    .char-overview-theme-scope,
+    .inspiration-overview-active,
+    .inspiration-overview-active .atarax-page-header,
+    .inspiration-overview-active .dm-secret-character-banner {
+        position: relative;
+        z-index: 2;
+    }
+
     /* Jemná zlatá záře hlavičky a portrétu */
     .inspiration-overview-active .atarax-page-header {
-        border-bottom: 1px solid rgba(251, 191, 36, 0.42) !important;
+        border-bottom: 1px solid rgba(251, 191, 36, 0.45) !important;
         box-shadow: 0 8px 24px -12px rgba(245, 158, 11, 0.25);
     }
 
@@ -80,14 +79,13 @@
         text-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
     }
 
-    /* Karty s průsvitným černo-zlatým sklem, aby prosvítala Zlatá síň a nápis INSPIRACE */
+    /* Karty s průsvitným černo-zlatým sklem */
     .inspiration-overview-active .atarax-card,
     .inspiration-overview-active .combat-stat-pill,
     .inspiration-overview-active .hero-substat-box {
-        background: linear-gradient(145deg, rgba(28, 21, 8, 0.82), rgba(17, 13, 5, 0.86)) !important;
+        background: linear-gradient(145deg, rgba(28, 20, 7, 0.84), rgba(16, 12, 4, 0.88)) !important;
         border-color: rgba(234, 179, 8, 0.38) !important;
         box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.14) !important;
-        backdrop-filter: blur(3px);
     }
 
     .inspiration-overview-active .atarax-card-header {
@@ -121,59 +119,125 @@
 {% block player_content %}
 {% if character %}
 {% if character.inspiration %}
-<!-- Pevné pozadí Zlaté síně s trůnem, korunou a vyrytým nápisem INSPIRACE -->
+<!-- Pevné astrologicko-královské pozadí (vykresleno pouze 1x na z-index: -1 pod všemi prvky profilu) -->
 <div class="inspiration-royal-hall-backdrop" id="inspirationRoyalHallBackdrop" aria-hidden="true">
     <svg class="inspiration-royal-hall-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
         <defs>
-            <linearGradient id="inspGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fef08a"/>
-                <stop offset="45%" stop-color="#eab308"/>
-                <stop offset="100%" stop-color="#b45309"/>
+            <radialGradient id="astroBg" cx="50%" cy="24%" r="78%">
+                <stop offset="0%" stop-color="#332208" stop-opacity="1"/>
+                <stop offset="40%" stop-color="#1c1304" stop-opacity="1"/>
+                <stop offset="78%" stop-color="#0d0902" stop-opacity="1"/>
+                <stop offset="100%" stop-color="#060401" stop-opacity="1"/>
+            </radialGradient>
+            <radialGradient id="zenithAura" cx="50%" cy="6%" r="55%">
+                <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.26"/>
+                <stop offset="50%" stop-color="#d97706" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="royalGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="50%" stop-color="#fef9c3"/>
+                <stop offset="100%" stop-color="#f59e0b"/>
             </linearGradient>
+            <linearGradient id="astroArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fde047" stop-opacity="0.85"/>
+                <stop offset="50%" stop-color="#eab308" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#b45309" stop-opacity="0.25"/>
+            </linearGradient>
+            <filter id="titleGlow" x="-25%" y="-40%" width="150%" height="180%">
+                <feGaussianBlur stdDeviation="5" result="blur1"/>
+                <feGaussianBlur stdDeviation="12" result="blur2"/>
+                <feMerge>
+                    <feMergeNode in="blur2"/>
+                    <feMergeNode in="blur1"/>
+                    <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
+            <filter id="starGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+            </filter>
         </defs>
-        <!-- Klenba a sloupy zlaté síně -->
-        <g stroke="url(#inspGoldGrad)" fill="none" opacity="0.22">
-            <rect x="34" y="24" width="1852" height="1032" rx="18" stroke-width="2"/>
-            <rect x="48" y="38" width="1824" height="1004" rx="12" stroke-width="1" stroke-dasharray="12 6"/>
-            <path d="M 90 340 Q 500 28 960 16 Q 1420 28 1830 340" stroke-width="2.2"/>
-            <line x1="90" y1="0" x2="90" y2="1080" stroke-width="2"/>
-            <line x1="125" y1="0" x2="125" y2="1080" stroke-width="1"/>
-            <line x1="1830" y1="0" x2="1830" y2="1080" stroke-width="2"/>
-            <line x1="1795" y1="0" x2="1795" y2="1080" stroke-width="1"/>
+
+        <!-- 1. Základní plátno -->
+        <rect width="1920" height="1080" fill="url(#astroBg)"/>
+        <rect width="1920" height="1080" fill="url(#zenithAura)"/>
+
+        <!-- 2. Čistý vnější astrologický rám -->
+        <g stroke="url(#astroArcGrad)" fill="none" opacity="0.32">
+            <rect x="32" y="22" width="1856" height="1036" rx="16" stroke-width="1.5"/>
+            <path d="M 32 70 L 80 22 M 1888 70 L 1840 22 M 32 1010 L 80 1058 M 1888 1010 L 1840 1058" stroke-width="1.2"/>
         </g>
-        <!-- Centrální erb: Královský trůn, koruna a vyrytý nápis INSPIRACE -->
-        <g transform="translate(960, 520)" opacity="0.20">
-            <circle cx="0" cy="-20" r="380" fill="none" stroke="url(#inspGoldGrad)" stroke-width="2"/>
-            <circle cx="0" cy="-20" r="362" fill="none" stroke="url(#inspGoldGrad)" stroke-width="1" stroke-dasharray="8 6"/>
-            <!-- Trůn -->
-            <g stroke="url(#inspGoldGrad)" stroke-width="2.5" fill="#2a1c05" fill-opacity="0.45">
-                <rect x="-230" y="195" width="460" height="22" rx="4"/>
-                <rect x="-185" y="173" width="370" height="22" rx="4"/>
-                <path d="M -112 173 L -112 -110 L -72 -170 L 0 -225 L 72 -170 L 112 -110 L 112 173 Z"/>
-                <rect x="-142" y="35" width="32" height="138" rx="4"/>
-                <rect x="110" y="35" width="32" height="138" rx="4"/>
-                <rect x="-112" y="80" width="224" height="30" rx="3"/>
-            </g>
-            <!-- Koruna nad trůnem -->
-            <g transform="translate(0, -272)">
-                <path d="M -100 35 L -120 -35 L -58 5 L 0 -64 L 58 5 L 120 -35 L 100 35 Z"
-                      fill="url(#inspGoldGrad)" fill-opacity="0.4" stroke="url(#inspGoldGrad)" stroke-width="3"/>
-                <rect x="-100" y="42" width="200" height="16" rx="4" fill="url(#inspGoldGrad)" fill-opacity="0.5" stroke="url(#inspGoldGrad)" stroke-width="2"/>
-            </g>
-            <!-- Vyrytá zlatá deska s nápisem INSPIRACE -->
-            <g transform="translate(0, 282)">
-                <path d="M -380 -40 L 380 -40 L 410 0 L 380 40 L -380 40 L -410 0 Z"
-                      fill="#171003" fill-opacity="0.88" stroke="url(#inspGoldGrad)" stroke-width="2.8"/>
-                <text x="0" y="15" text-anchor="middle" fill="url(#inspGoldGrad)"
-                      font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
-                      font-size="42" font-weight="900" letter-spacing="18">✦ INSPIRACE ✦</text>
-            </g>
+
+        <!-- 3. Astrologické oblouky a dráhy astrolábu (čisté a vzdušné) -->
+        <g stroke="url(#astroArcGrad)" fill="none" opacity="0.24">
+            <path d="M 80 390 Q 520 55 960 55 Q 1400 55 1840 390" stroke-width="1.8"/>
+            <path d="M 140 430 Q 540 95 960 95 Q 1380 95 1780 430" stroke-width="1" stroke-dasharray="10 8"/>
+            <circle cx="960" cy="490" r="390" stroke-width="1.4"/>
+            <circle cx="960" cy="490" r="368" stroke-width="0.9" stroke-dasharray="4 10"/>
+            <circle cx="960" cy="490" r="275" stroke-width="1"/>
+            <circle cx="960" cy="490" r="180" stroke-width="0.8" stroke-dasharray="6 8"/>
+            <line x1="960" y1="100" x2="960" y2="880" stroke-width="0.8" stroke-dasharray="6 10"/>
+            <line x1="570" y1="490" x2="1350" y2="490" stroke-width="0.8" stroke-dasharray="6 10"/>
+            <line x1="684" y1="214" x2="1236" y2="766" stroke-width="0.6" stroke-dasharray="4 12"/>
+            <line x1="1236" y1="214" x2="684" y2="766" stroke-width="0.6" stroke-dasharray="4 12"/>
+            <line x1="108" y1="80" x2="108" y2="1000" stroke-width="1"/>
+            <line x1="1812" y1="80" x2="1812" y2="1000" stroke-width="1"/>
         </g>
-        <!-- Vyryté nápisy INSPIRACE po stranách a v klenbě síně -->
-        <g opacity="0.17" fill="url(#inspGoldGrad)" font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif" font-weight="900">
-            <text x="960" y="68" text-anchor="middle" font-size="24" letter-spacing="20">♛ INSPIRACE ♛</text>
-            <text x="64" y="540" text-anchor="middle" transform="rotate(-90 64 540)" font-size="25" letter-spacing="18">✦ INSPIRACE ✦</text>
-            <text x="1856" y="540" text-anchor="middle" transform="rotate(90 1856 540)" font-size="25" letter-spacing="18">✦ INSPIRACE ✦</text>
+
+        <!-- 4. Jemné hvězdné konstelace po stranách -->
+        <g stroke="#fde047" fill="#fef08a" opacity="0.32" filter="url(#starGlow)">
+            <polyline points="260,210 330,175 390,225 455,190" fill="none" stroke-width="1" stroke-dasharray="3 4"/>
+            <circle cx="260" cy="210" r="3"/>
+            <circle cx="330" cy="175" r="4"/>
+            <circle cx="390" cy="225" r="2.5"/>
+            <circle cx="455" cy="190" r="3.5"/>
+
+            <polyline points="1660,210 1590,175 1530,225 1465,190" fill="none" stroke-width="1" stroke-dasharray="3 4"/>
+            <circle cx="1660" cy="210" r="3"/>
+            <circle cx="1590" cy="175" r="4"/>
+            <circle cx="1530" cy="225" r="2.5"/>
+            <circle cx="1465" cy="190" r="3.5"/>
+
+            <polygon points="960,92 964,100 972,104 964,108 960,116 956,108 948,104 956,100"/>
+            <polygon points="570,482 573,487 578,490 573,493 570,498 567,493 562,490 567,487"/>
+            <polygon points="1350,482 1353,487 1358,490 1353,493 1350,498 1347,493 1342,490 1347,487"/>
+        </g>
+
+        <!-- 5. JEDINÁ ELEGANTNÍ KRÁLOVSKÁ KORUNA V SRDCI ASTROLÁBU -->
+        <g transform="translate(960, 295)" opacity="0.18" filter="url(#starGlow)">
+            <circle cx="0" cy="0" r="115" fill="none" stroke="url(#royalGold)" stroke-width="1.2" stroke-dasharray="6 6"/>
+            <path d="M -85 28 L -102 -28 L -48 6 L 0 -54 L 48 6 L 102 -28 L 85 28 Z"
+                  fill="url(#royalGold)" fill-opacity="0.30" stroke="url(#royalGold)" stroke-width="2.5" stroke-linejoin="round"/>
+            <rect x="-85" y="35" width="170" height="13" rx="4"
+                  fill="url(#royalGold)" fill-opacity="0.45" stroke="url(#royalGold)" stroke-width="2"/>
+            <circle cx="0" cy="-64" r="6" fill="#fef9c3"/>
+            <circle cx="-105" cy="-35" r="4.5" fill="#fef08a"/>
+            <circle cx="105" cy="-35" r="4.5" fill="#fef08a"/>
+            <polygon points="0,-6 8,7 0,20 -8,7" fill="#fef9c3"/>
+        </g>
+
+        <!-- 6. ZVÝRAZNĚNÝ HLAVNÍ NÁPIS "KRÁLOVSKÁ INSPIRACE" NAHOŘE V KLENBĚ -->
+        <g filter="url(#titleGlow)">
+            <path d="M 520 34 L 1400 34 L 1425 56 L 1400 78 L 520 78 L 495 56 Z"
+                  fill="#140d02" fill-opacity="0.72" stroke="url(#royalGold)" stroke-width="1.6" stroke-opacity="0.55"/>
+            <text x="960" y="65"
+                  text-anchor="middle"
+                  fill="url(#royalGold)"
+                  font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
+                  font-size="27"
+                  font-weight="900"
+                  letter-spacing="16"
+                  opacity="0.90">♛ KRÁLOVSKÁ INSPIRACE ♛</text>
+        </g>
+
+        <!-- 7. Čisté postranní nápisy (pouze 1x na každé straně) -->
+        <g opacity="0.28" filter="url(#starGlow)" fill="url(#royalGold)" font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif" font-weight="800">
+            <text x="72" y="540" text-anchor="middle" transform="rotate(-90 72 540)" font-size="20" letter-spacing="16">✦ KRÁLOVSKÁ INSPIRACE ✦</text>
+            <text x="1848" y="540" text-anchor="middle" transform="rotate(90 1848 540)" font-size="20" letter-spacing="16">✦ KRÁLOVSKÁ INSPIRACE ✦</text>
         </g>
     </svg>
 </div>
@@ -297,7 +361,7 @@
     <div class="hero-substat-box {% if character.inspiration %}hero-substat-inspiration-active{% endif %}" style="flex: 1 1 200px; background: var(--bg-card-elevated, rgba(255, 255, 255, 0.03)); border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-md, 8px); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;">
         <span style="font-size: 0.9rem; color: #94a3b8;">✨ Inspirace:</span>
         {% if character.inspiration %}
-        <span class="badge badge-gold" style="font-size: 0.95rem; font-weight: 700;">👑 Aktivní (Ano)</span>
+        <span class="badge badge-gold" style="font-size: 0.95rem; font-weight: 700;">👑 Aktivní</span>
         {% else %}
         <span class="badge" style="background: rgba(255, 255, 255, 0.08); color: #94a3b8; font-size: 0.9rem;">Neaktivní (Ne)</span>
         {% endif %}

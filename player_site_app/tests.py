@@ -2377,8 +2377,8 @@ class NameCosmeticsChestAndSettingsTests(TestCase):
         self.assertEqual(res_inspired.status_code, 200)
         self.assertContains(res_inspired, 'inspirationRoyalHallBackdrop')
         self.assertContains(res_inspired, 'inspiration-overview-active')
-        self.assertContains(res_inspired, 'inspiration_throne_bg.svg')
-        self.assertContains(res_inspired, '✦ INSPIRACE ✦')
+        self.assertContains(res_inspired, '♛ KRÁLOVSKÁ INSPIRACE ♛')
+        self.assertContains(res_inspired, 'Drizzt DoUrden')
 
 
 
