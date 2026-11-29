@@ -2358,6 +2358,29 @@ class NameCosmeticsChestAndSettingsTests(TestCase):
         self.char1.refresh_from_db()
         self.assertEqual(str(self.char1.styled_name), 'Drizzt DoUrden')
 
+    def test_inspiration_golden_hall_theme_on_char_overview(self):
+        """Postava s inspiration=True má na hlavním přehledu zlaté pozadí s trůnem, korunou a nápisem INSPIRACE."""
+        self.client.force_login(self.user1)
+
+        # 1. Bez inspirace (default False)
+        self.char1.inspiration = False
+        self.char1.save()
+        res_normal = self.client.get(reverse('player_site_app:char_overview', args=[self.char1.id]))
+        self.assertEqual(res_normal.status_code, 200)
+        self.assertNotContains(res_normal, 'inspirationRoyalHallBackdrop')
+        self.assertNotContains(res_normal, 'inspiration-overview-active')
+
+        # 2. S aktivní inspirací (True)
+        self.char1.inspiration = True
+        self.char1.save()
+        res_inspired = self.client.get(reverse('player_site_app:char_overview', args=[self.char1.id]))
+        self.assertEqual(res_inspired.status_code, 200)
+        self.assertContains(res_inspired, 'inspirationRoyalHallBackdrop')
+        self.assertContains(res_inspired, 'inspiration-overview-active')
+        self.assertContains(res_inspired, 'inspiration_throne_bg.svg')
+        self.assertContains(res_inspired, '✦ INSPIRACE ✦')
+
+
 
 
 

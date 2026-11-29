@@ -2,8 +2,187 @@
 
 {% block title %}DnD Atarax - {% if character %}{{ character.name }}{% else %}Přehled postavy{% endif %}{% endblock %}
 
+{% block extra_player_head %}
+{% if character and character.inspiration %}
+<style>
+    /* ==========================================================================
+       HONOSNÝ ZLATÝ DESIGN HLAVNÍHO PŘEHLEDU POSTAVY S AKTIVNÍ INSPIRACÍ
+       Zachovává 100% stejné rozložení i funkčnost, mění pozadí na Zlatou síň
+       s trůnem, korunou a vyrytým nápisem INSPIRACE a ladí popisky do zlata.
+       ========================================================================== */
+    body,
+    body.has-inspiration-theme {
+        background-color: #0e0a03 !important;
+        background-image:
+            radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.24) 0%, rgba(180, 83, 9, 0.08) 48%, transparent 75%),
+            linear-gradient(180deg, rgba(20, 14, 4, 0.72) 0%, rgba(12, 8, 2, 0.84) 100%),
+            url("/static/img/inspiration_throne_bg.svg") !important;
+        background-position: center top !important;
+        background-size: cover !important;
+        background-repeat: no-repeat !important;
+        background-attachment: fixed !important;
+    }
+
+    .inspiration-royal-hall-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.16) 0%, rgba(180, 83, 9, 0.06) 45%, rgba(8, 6, 2, 0.88) 100%),
+            url("/static/img/inspiration_throne_bg.svg") center top / cover no-repeat;
+    }
+
+    .inspiration-royal-hall-svg {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.9;
+    }
+
+    .player-page-body {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Jemná zlatá záře hlavičky a portrétu */
+    .inspiration-overview-active .atarax-page-header {
+        border-bottom: 1px solid rgba(251, 191, 36, 0.42) !important;
+        box-shadow: 0 8px 24px -12px rgba(245, 158, 11, 0.25);
+    }
+
+    .inspiration-overview-active .char-avatar-hero {
+        border-color: #fbbf24 !important;
+        box-shadow: 0 0 22px rgba(251, 191, 36, 0.45), 0 4px 14px rgba(0, 0, 0, 0.8) !important;
+    }
+
+    /* Honosné barvy popisů a štítků (místo studené šedé) */
+    .inspiration-overview-active .atarax-header-subtitle {
+        color: #f3d078 !important;
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    .inspiration-overview-active .stat-label,
+    .inspiration-overview-active .char-identity-label,
+    .inspiration-overview-active .ability-title,
+    .inspiration-overview-active .hero-substat-box > span:first-child {
+        color: #ebd084 !important;
+        letter-spacing: 0.02em;
+    }
+
+    .inspiration-overview-active .stat-sub {
+        color: #c8a95b !important;
+    }
+
+    .inspiration-overview-active .atarax-card-title {
+        color: #fde68a !important;
+        text-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
+    }
+
+    /* Karty s průsvitným černo-zlatým sklem, aby prosvítala Zlatá síň a nápis INSPIRACE */
+    .inspiration-overview-active .atarax-card,
+    .inspiration-overview-active .combat-stat-pill,
+    .inspiration-overview-active .hero-substat-box {
+        background: linear-gradient(145deg, rgba(28, 21, 8, 0.82), rgba(17, 13, 5, 0.86)) !important;
+        border-color: rgba(234, 179, 8, 0.38) !important;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.14) !important;
+        backdrop-filter: blur(3px);
+    }
+
+    .inspiration-overview-active .atarax-card-header {
+        border-bottom-color: rgba(234, 179, 8, 0.28) !important;
+    }
+
+    .inspiration-overview-active .char-identity-table td {
+        border-bottom-color: rgba(234, 179, 8, 0.16) !important;
+    }
+
+    .inspiration-overview-active .ability-card {
+        background: linear-gradient(160deg, rgba(38, 28, 10, 0.85), rgba(20, 15, 6, 0.9)) !important;
+        border-color: rgba(234, 179, 8, 0.42) !important;
+        box-shadow: inset 0 0 12px rgba(245, 158, 11, 0.1) !important;
+    }
+
+    .inspiration-overview-active .ability-score {
+        color: #fef08a !important;
+    }
+
+    /* Zvýrazněný box aktivní Inspirace */
+    .inspiration-overview-active .hero-substat-inspiration-active {
+        background: linear-gradient(135deg, rgba(69, 42, 8, 0.88), rgba(36, 23, 5, 0.92)) !important;
+        border-color: rgba(250, 204, 21, 0.72) !important;
+        box-shadow: 0 0 18px rgba(245, 158, 11, 0.28), inset 0 0 10px rgba(254, 240, 138, 0.12) !important;
+    }
+</style>
+{% endif %}
+{% endblock %}
+
 {% block player_content %}
 {% if character %}
+{% if character.inspiration %}
+<!-- Pevné pozadí Zlaté síně s trůnem, korunou a vyrytým nápisem INSPIRACE -->
+<div class="inspiration-royal-hall-backdrop" id="inspirationRoyalHallBackdrop" aria-hidden="true">
+    <svg class="inspiration-royal-hall-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+        <defs>
+            <linearGradient id="inspGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="45%" stop-color="#eab308"/>
+                <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+        </defs>
+        <!-- Klenba a sloupy zlaté síně -->
+        <g stroke="url(#inspGoldGrad)" fill="none" opacity="0.22">
+            <rect x="34" y="24" width="1852" height="1032" rx="18" stroke-width="2"/>
+            <rect x="48" y="38" width="1824" height="1004" rx="12" stroke-width="1" stroke-dasharray="12 6"/>
+            <path d="M 90 340 Q 500 28 960 16 Q 1420 28 1830 340" stroke-width="2.2"/>
+            <line x1="90" y1="0" x2="90" y2="1080" stroke-width="2"/>
+            <line x1="125" y1="0" x2="125" y2="1080" stroke-width="1"/>
+            <line x1="1830" y1="0" x2="1830" y2="1080" stroke-width="2"/>
+            <line x1="1795" y1="0" x2="1795" y2="1080" stroke-width="1"/>
+        </g>
+        <!-- Centrální erb: Královský trůn, koruna a vyrytý nápis INSPIRACE -->
+        <g transform="translate(960, 520)" opacity="0.20">
+            <circle cx="0" cy="-20" r="380" fill="none" stroke="url(#inspGoldGrad)" stroke-width="2"/>
+            <circle cx="0" cy="-20" r="362" fill="none" stroke="url(#inspGoldGrad)" stroke-width="1" stroke-dasharray="8 6"/>
+            <!-- Trůn -->
+            <g stroke="url(#inspGoldGrad)" stroke-width="2.5" fill="#2a1c05" fill-opacity="0.45">
+                <rect x="-230" y="195" width="460" height="22" rx="4"/>
+                <rect x="-185" y="173" width="370" height="22" rx="4"/>
+                <path d="M -112 173 L -112 -110 L -72 -170 L 0 -225 L 72 -170 L 112 -110 L 112 173 Z"/>
+                <rect x="-142" y="35" width="32" height="138" rx="4"/>
+                <rect x="110" y="35" width="32" height="138" rx="4"/>
+                <rect x="-112" y="80" width="224" height="30" rx="3"/>
+            </g>
+            <!-- Koruna nad trůnem -->
+            <g transform="translate(0, -272)">
+                <path d="M -100 35 L -120 -35 L -58 5 L 0 -64 L 58 5 L 120 -35 L 100 35 Z"
+                      fill="url(#inspGoldGrad)" fill-opacity="0.4" stroke="url(#inspGoldGrad)" stroke-width="3"/>
+                <rect x="-100" y="42" width="200" height="16" rx="4" fill="url(#inspGoldGrad)" fill-opacity="0.5" stroke="url(#inspGoldGrad)" stroke-width="2"/>
+            </g>
+            <!-- Vyrytá zlatá deska s nápisem INSPIRACE -->
+            <g transform="translate(0, 282)">
+                <path d="M -380 -40 L 380 -40 L 410 0 L 380 40 L -380 40 L -410 0 Z"
+                      fill="#171003" fill-opacity="0.88" stroke="url(#inspGoldGrad)" stroke-width="2.8"/>
+                <text x="0" y="15" text-anchor="middle" fill="url(#inspGoldGrad)"
+                      font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif"
+                      font-size="42" font-weight="900" letter-spacing="18">✦ INSPIRACE ✦</text>
+            </g>
+        </g>
+        <!-- Vyryté nápisy INSPIRACE po stranách a v klenbě síně -->
+        <g opacity="0.17" fill="url(#inspGoldGrad)" font-family="'Cinzel Decorative', 'Cinzel', Georgia, serif" font-weight="900">
+            <text x="960" y="68" text-anchor="middle" font-size="24" letter-spacing="20">♛ INSPIRACE ♛</text>
+            <text x="64" y="540" text-anchor="middle" transform="rotate(-90 64 540)" font-size="25" letter-spacing="18">✦ INSPIRACE ✦</text>
+            <text x="1856" y="540" text-anchor="middle" transform="rotate(90 1856 540)" font-size="25" letter-spacing="18">✦ INSPIRACE ✦</text>
+        </g>
+    </svg>
+</div>
+<script>
+    document.body.classList.add('has-inspiration-theme');
+</script>
+{% endif %}
+
+<div class="char-overview-theme-scope {% if character.inspiration %}inspiration-overview-active{% endif %}">
 <div class="atarax-page-header char-header-with-avatar">
     <div class="char-header-avatar-wrap">
         <img src="{{ character.profile_image_url }}" alt="{{ character.name }}" class="char-avatar char-avatar-hero" id="heroCharAvatar">
@@ -115,10 +294,10 @@
         <span class="badge badge-sapphire" style="font-size: 1.05rem; font-weight: 700;">{{ character.passive_perception }}</span>
     </div>
 
-    <div class="hero-substat-box" style="flex: 1 1 200px; background: var(--bg-card-elevated, rgba(255, 255, 255, 0.03)); border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-md, 8px); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;">
+    <div class="hero-substat-box {% if character.inspiration %}hero-substat-inspiration-active{% endif %}" style="flex: 1 1 200px; background: var(--bg-card-elevated, rgba(255, 255, 255, 0.03)); border: 1px solid var(--border-card, rgba(255, 255, 255, 0.08)); border-radius: var(--radius-md, 8px); padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;">
         <span style="font-size: 0.9rem; color: #94a3b8;">✨ Inspirace:</span>
         {% if character.inspiration %}
-        <span class="badge badge-gold" style="font-size: 0.95rem; font-weight: 700;">⭐ Aktivní (Ano)</span>
+        <span class="badge badge-gold" style="font-size: 0.95rem; font-weight: 700;">👑 Aktivní (Ano)</span>
         {% else %}
         <span class="badge" style="background: rgba(255, 255, 255, 0.08); color: #94a3b8; font-size: 0.9rem;">Neaktivní (Ne)</span>
         {% endif %}
@@ -611,6 +790,7 @@ function handleDmVisibilityToggle(e) {
 
 <div class="card-meta-footer mt-3" style="text-align: right; margin-top: 1.5rem; font-size: 0.85rem; color: var(--text-muted, #94a3b8);">
     Vytvořeno: {{ character.created_at|date:"d.m.Y H:i" }} | Poslední úprava: {{ character.updated_at|date:"d.m.Y H:i" }}
+</div>
 </div>
 
 {% else %}
