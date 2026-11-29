@@ -599,7 +599,14 @@
 
                             <!-- Název a popis -->
                             <td>
-                                <h4 class="ach-name-title">{{ p_ach.Achivement.name }}</h4>
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                    <h4 class="ach-name-title">{{ p_ach.Achivement.name }}</h4>
+                                    {% if p_ach.Achivement.one_time_earn %}
+                                        <span class="tier-pill" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.45); font-size: 0.72rem; padding: 2px 8px;" title="Jednorázový úspěch – při splnění přidává jednorázově pouze 250 Temné esence">
+                                            ⚡ Jednorázový (250 TE)
+                                        </span>
+                                    {% endif %}
+                                </div>
                                 <p class="ach-desc-text">{{ p_ach.Achivement.description }}</p>
                             </td>
 
@@ -704,7 +711,18 @@
                     <div class="template-card-header">
                         <img src="{{ tmpl.display_icon_url }}" alt="{{ tmpl.name }}" class="ach-icon-cell" style="width: 52px; height: 52px;">
                         <div>
-                            <h3 style="margin: 0; color: #fff; font-size: 1.1rem; font-weight: 800;">{{ tmpl.name }}</h3>
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <h3 style="margin: 0; color: #fff; font-size: 1.1rem; font-weight: 800;">{{ tmpl.name }}</h3>
+                                {% if tmpl.one_time_earn %}
+                                    <span class="tier-pill" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; font-size: 0.72rem; padding: 2px 8px;">
+                                        ⚡ Jednorázový (+250 TE)
+                                    </span>
+                                {% else %}
+                                    <span class="tier-pill" style="background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); font-size: 0.72rem; padding: 2px 8px;">
+                                        📈 Víceúrovňový
+                                    </span>
+                                {% endif %}
+                            </div>
                             <p style="margin: 3px 0 0 0; color: var(--text-muted); font-size: 0.85rem;">{{ tmpl.description }}</p>
                         </div>
                     </div>
@@ -721,6 +739,9 @@
 
                     <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px;">
                         Aktivních držitelů: <strong style="color: var(--gold-300);">{{ tmpl.achivements.count }}</strong>
+                        {% if tmpl.one_time_earn %}
+                        &bull; <span style="color: #fbbf24;">Odměna: jednorázově 250 TE</span>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -735,7 +756,8 @@
                                 '{{ tmpl.gold_value|default:1 }}',
                                 '{{ tmpl.platinum_value|default:1 }}',
                                 '{{ tmpl.emerald_value|default:1 }}',
-                                '{{ tmpl.diamond_value|default:1 }}'
+                                '{{ tmpl.diamond_value|default:1 }}',
+                                {{ tmpl.one_time_earn|yesno:'true,false' }}
                             )">
                         <span>✏️</span> Upravit šablonu
                     </button>
@@ -774,7 +796,7 @@
                     <label class="dm-form-label">Vyber úspěch (šablonu):</label>
                     <select name="template_id" class="dm-form-control" required id="assignTemplateSelect">
                         {% for tmpl in all_templates %}
-                            <option value="{{ tmpl.id }}">{{ tmpl.name }} &bull; {{ tmpl.description|truncatechars:40 }}</option>
+                            <option value="{{ tmpl.id }}">{{ tmpl.name }}{% if tmpl.one_time_earn %} [⚡ Jednorázový: 250 TE]{% endif %} &bull; {{ tmpl.description|truncatechars:40 }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -882,6 +904,18 @@
                     <input type="file" name="image" accept="image/*,.svg" class="dm-form-control">
                 </div>
 
+                <div class="dm-form-group" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 10px 14px;">
+                    <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin: 0;">
+                        <input type="checkbox" name="one_time_earn" id="createTmplOneTime" style="margin-top: 4px; width: 16px; height: 16px;">
+                        <div>
+                            <strong style="color: #fbbf24; font-size: 0.9rem;">⚡ Jednorázový úspěch (one_time_earn)</strong>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+                                Pokud je zaškrtnuto, hráč při splnění tohoto úspěchu získá jednorázově <strong>pouze 250 Temné esence</strong> (namísto sčítání esence za všechny úrovně Bronze–Diamond).
+                            </div>
+                        </div>
+                    </label>
+                </div>
+
                 <h4 style="font-size: 0.9rem; color: var(--gold-400); margin: 16px 0 8px 0;">Prahové hodnoty pro hodnosti:</h4>
                 <div class="dm-grid-3col">
                     <div class="dm-form-group">
@@ -942,6 +976,19 @@
                 <div class="dm-form-group">
                     <label class="dm-form-label">Nahrát novou ikonu (ponech prázdné pro zachování)</label>
                     <input type="file" name="image" accept="image/*,.svg" class="dm-form-control">
+                </div>
+
+                <div class="dm-form-group" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 10px 14px;">
+                    <input type="hidden" name="has_one_time_field" value="1">
+                    <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin: 0;">
+                        <input type="checkbox" name="one_time_earn" id="editTmplOneTime" style="margin-top: 4px; width: 16px; height: 16px;">
+                        <div>
+                            <strong style="color: #fbbf24; font-size: 0.9rem;">⚡ Jednorázový úspěch (one_time_earn)</strong>
+                            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+                                Pokud je zaškrtnuto, hráč při splnění tohoto úspěchu získá jednorázově <strong>pouze 250 Temné esence</strong> (namísto sčítání esence za všechny úrovně Bronze–Diamond).
+                            </div>
+                        </div>
+                    </label>
                 </div>
 
                 <h4 style="font-size: 0.9rem; color: var(--gold-400); margin: 16px 0 8px 0;">Prahové hodnoty pro hodnosti:</h4>
@@ -1029,7 +1076,7 @@ function openDeleteModal(achPlayerId, achName, charName) {
     openModal('modalDelete');
 }
 
-function openEditTemplateModal(id, name, desc, bronze, silver, gold, platinum, emerald, diamond) {
+function openEditTemplateModal(id, name, desc, bronze, silver, gold, platinum, emerald, diamond, oneTimeEarn) {
     document.getElementById('formEditTemplate').action = '/dm/achievements/template/' + id + '/edit/';
     document.getElementById('editTmplName').value = name;
     document.getElementById('editTmplDesc').value = desc;
@@ -1039,6 +1086,10 @@ function openEditTemplateModal(id, name, desc, bronze, silver, gold, platinum, e
     document.getElementById('editTmplPlatinum').value = platinum;
     document.getElementById('editTmplEmerald').value = emerald;
     document.getElementById('editTmplDiamond').value = diamond;
+    const oneTimeCheckbox = document.getElementById('editTmplOneTime');
+    if (oneTimeCheckbox) {
+        oneTimeCheckbox.checked = Boolean(oneTimeEarn);
+    }
     openModal('modalEditTemplate');
 }
 

@@ -294,6 +294,7 @@ class AchivementsDatabaseAdmin(admin.ModelAdmin):
         'icon_preview',
         'name',
         'description',
+        'one_time_earn',
         'bronze_value',
         'silver_value',
         'gold_value',
@@ -301,6 +302,8 @@ class AchivementsDatabaseAdmin(admin.ModelAdmin):
         'emerald_value',
         'diamond_value',
     )
+    list_editable = ('one_time_earn',)
+    list_filter = ('one_time_earn',)
     search_fields = ('name', 'description')
     ordering = ('name',)
     inlines = [AchivementsPlayersForDatabaseInline]
@@ -309,6 +312,7 @@ class AchivementsDatabaseAdmin(admin.ModelAdmin):
             'fields': (
                 ('name', 'image'),
                 'description',
+                'one_time_earn',
             ),
         }),
         ('Hodnoty pro získání achivementu', {
@@ -413,6 +417,16 @@ class AchivementsPlayersAdmin(admin.ModelAdmin):
                 return str(val)
 
         ach = obj.Achivement
+        if getattr(ach, 'one_time_earn', False):
+            if obj.current_status:
+                return format_html(
+                    '<span style="color: #10b981; font-weight: bold; font-size: 11px;">{}</span>',
+                    '⚡ Jednorázový (Splněno +250 TE)'
+                )
+            return format_html(
+                '<span style="color: #fbbf24; font-weight: bold; font-size: 11px;">⚡ Jednorázový ({} / {})</span>',
+                format_num(obj.current_value), format_num(ach.bronze_value or 1)
+            )
         tiers = [
             ('Bronze', ach.bronze_value),
             ('Silver', ach.silver_value),

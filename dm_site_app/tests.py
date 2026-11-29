@@ -1379,6 +1379,70 @@ class HpManagementToolTests(TestCase):
         res_profile2 = self.client.get(reverse('player_site_app:char_overview', args=[self.char.id]))
         self.assertContains(res_profile2, '(Spí v krčmě U Skákavého poníka)')
 
+    def test_one_time_earn_achievement_awards_only_250_essence(self):
+        from player_site_app.models import Achivements_database, Achivements_players
+
+        self.player.temna_esence = 0
+        self.player.save()
+
+        # 1. Vytvoření jednorázové šablony přes DM view s one_time_earn=True a všemi prahy = 1
+        self.client.force_login(self.dm_user)
+        res_create = self.client.post(reverse('dm_site_app:dm_create_achievement_template'), {
+            'name': 'Všechno je jednou poprvé',
+            'description': 'Jednorázový milník v kampani',
+            'one_time_earn': 'on',
+            'bronze_value': '1',
+            'silver_value': '1',
+            'gold_value': '1',
+            'platinum_value': '1',
+            'emerald_value': '1',
+            'diamond_value': '1',
+        })
+        self.assertEqual(res_create.status_code, 302)
+
+        one_time_tmpl = Achivements_database.objects.get(name='Všechno je jednou poprvé')
+        self.assertTrue(one_time_tmpl.one_time_earn)
+
+        # 2. Přiřazení jednorázového úspěchu postavě s hodnotou 1 (odemkne všechny prahy najednou)
+        # Hráč musí dostat POUZE 250 Temné esence (nikoliv 25+50+100+250+500+1000 = 1925!)
+        ach_p = Achivements_players.objects.create(
+            player=self.player,
+            char=self.char,
+            Achivement=one_time_tmpl,
+            current_value=1.0,
+        )
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.temna_esence, 250)
+        self.assertEqual(ach_p.current_status, 'diamond')
+
+        # 3. Další navýšení hodnoty u již splněného jednorázového úspěchu nesmí přidat žádnou další esenci
+        ach_p.current_value = 5.0
+        ach_p.save()
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.temna_esence, 250)
+
+        # 4. Kontrola běžného víceúrovňového úspěchu (one_time_earn=False defaultně)
+        multi_tmpl = Achivements_database.objects.create(
+            name='Běžný víceúrovňový úspěch',
+            description='Klasické stupně',
+            bronze_value=1,
+            silver_value=5,
+            gold_value=10,
+            platinum_value=20,
+            emerald_value=50,
+            diamond_value=100,
+        )
+        self.assertFalse(multi_tmpl.one_time_earn)
+        Achivements_players.objects.create(
+            player=self.player,
+            char=self.char,
+            Achivement=multi_tmpl,
+            current_value=5.0,  # Splní Bronze (25) + Silver (50) = +75 TE
+        )
+        self.player.refresh_from_db()
+        self.assertEqual(self.player.temna_esence, 250 + 75)
+
+
 
 
 

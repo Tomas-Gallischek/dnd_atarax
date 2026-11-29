@@ -43,9 +43,16 @@
                 <div class="achievement-title-with-icon">
                     <img src="{{ ach.Achivement.display_icon_url }}" alt="{{ ach.Achivement.name }}" class="achievement-icon-thumb">
                     <div>
-                        <h2 class="atarax-card-title">
-                            {{ ach.Achivement.name|default:ach.achivement.name|default:"Neznámý úspěch" }}
-                        </h2>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <h2 class="atarax-card-title" style="margin: 0;">
+                                {{ ach.Achivement.name|default:ach.achivement.name|default:"Neznámý úspěch" }}
+                            </h2>
+                            {% if ach.Achivement.one_time_earn %}
+                                <span class="badge badge-gold" style="font-size: 0.75rem;" title="Jednorázový úspěch – při splnění získáš 250 Temné esence">
+                                    ⚡ Jednorázový (250 TE)
+                                </span>
+                            {% endif %}
+                        </div>
                         {% if ach.Achivement.description %}
                             <p class="dm-item-desc">{{ ach.Achivement.description }}</p>
                         {% endif %}
@@ -55,7 +62,13 @@
 
             <!-- Status badge -->
             <div>
-                {% if ach.current_status == 'diamond' %}
+                {% if ach.Achivement.one_time_earn %}
+                    {% if ach.current_status %}
+                        <span class="tier-pill tier-pill-gold">⚡ Splněno (+250 TE)</span>
+                    {% else %}
+                        <span class="tier-pill tier-pill-none">Zatím nesplněno</span>
+                    {% endif %}
+                {% elif ach.current_status == 'diamond' %}
                     <span class="tier-pill tier-pill-diamond">💎 Diamond</span>
                 {% elif ach.current_status == 'emerald' %}
                     <span class="tier-pill tier-pill-emerald">💚 Emerald</span>
@@ -76,40 +89,46 @@
         <!-- Současná hodnota a milníky -->
         <div class="achievement-progress-row">
             <div class="achievement-progress-text">
-                Aktuální postup: <strong class="achievement-progress-val">{{ ach.current_value }}</strong>
+                Aktuální postup: <strong class="achievement-progress-val">{{ ach.current_value|floatformat:"-2" }}</strong>
             </div>
 
             <!-- Přehled hodnot pro úrovně -->
             <div class="achievement-milestones">
-                {% if ach.Achivement.bronze_value %}
-                    <span class="tier-badge {% if ach.current_value >= ach.Achivement.bronze_value %}tier-badge-bronze{% else %}tier-badge-locked{% endif %}">
-                        🥉 {{ ach.Achivement.bronze_value|floatformat:"-2" }}
+                {% if ach.Achivement.one_time_earn %}
+                    <span class="tier-badge {% if ach.current_status %}tier-badge-gold{% else %}tier-badge-locked{% endif %}">
+                        ⚡ Jednorázový cíl: {{ ach.Achivement.bronze_value|default:1|floatformat:"-2" }} (Odměna: 250 TE)
                     </span>
-                {% endif %}
-                {% if ach.Achivement.silver_value %}
-                    <span class="tier-badge {% if ach.current_value >= ach.Achivement.silver_value %}tier-badge-silver{% else %}tier-badge-locked{% endif %}">
-                        🥈 {{ ach.Achivement.silver_value|floatformat:"-2" }}
-                    </span>
-                {% endif %}
-                {% if ach.Achivement.gold_value %}
-                    <span class="tier-badge {% if ach.current_value >= ach.Achivement.gold_value %}tier-badge-gold{% else %}tier-badge-locked{% endif %}">
-                        🥇 {{ ach.Achivement.gold_value|floatformat:"-2" }}
-                    </span>
-                {% endif %}
-                {% if ach.Achivement.platinum_value %}
-                    <span class="tier-badge {% if ach.current_value >= ach.Achivement.platinum_value %}tier-badge-platinum{% else %}tier-badge-locked{% endif %}">
-                        💠 {{ ach.Achivement.platinum_value|floatformat:"-2" }}
-                    </span>
-                {% endif %}
-                {% if ach.Achivement.emerald_value %}
-                    <span class="tier-badge {% if ach.current_value >= ach.Achivement.emerald_value %}tier-badge-emerald{% else %}tier-badge-locked{% endif %}">
-                        💚 {{ ach.Achivement.emerald_value|floatformat:"-2" }}
-                    </span>
-                {% endif %}
-                {% if ach.Achivement.diamond_value %}
-                    <span class="tier-badge {% if ach.current_value >= ach.Achivement.diamond_value %}tier-badge-diamond{% else %}tier-badge-locked{% endif %}">
-                        💎 {{ ach.Achivement.diamond_value|floatformat:"-2" }}
-                    </span>
+                {% else %}
+                    {% if ach.Achivement.bronze_value %}
+                        <span class="tier-badge {% if ach.current_value >= ach.Achivement.bronze_value %}tier-badge-bronze{% else %}tier-badge-locked{% endif %}">
+                            🥉 {{ ach.Achivement.bronze_value|floatformat:"-2" }}
+                        </span>
+                    {% endif %}
+                    {% if ach.Achivement.silver_value %}
+                        <span class="tier-badge {% if ach.current_value >= ach.Achivement.silver_value %}tier-badge-silver{% else %}tier-badge-locked{% endif %}">
+                            🥈 {{ ach.Achivement.silver_value|floatformat:"-2" }}
+                        </span>
+                    {% endif %}
+                    {% if ach.Achivement.gold_value %}
+                        <span class="tier-badge {% if ach.current_value >= ach.Achivement.gold_value %}tier-badge-gold{% else %}tier-badge-locked{% endif %}">
+                            🥇 {{ ach.Achivement.gold_value|floatformat:"-2" }}
+                        </span>
+                    {% endif %}
+                    {% if ach.Achivement.platinum_value %}
+                        <span class="tier-badge {% if ach.current_value >= ach.Achivement.platinum_value %}tier-badge-platinum{% else %}tier-badge-locked{% endif %}">
+                            💠 {{ ach.Achivement.platinum_value|floatformat:"-2" }}
+                        </span>
+                    {% endif %}
+                    {% if ach.Achivement.emerald_value %}
+                        <span class="tier-badge {% if ach.current_value >= ach.Achivement.emerald_value %}tier-badge-emerald{% else %}tier-badge-locked{% endif %}">
+                            💚 {{ ach.Achivement.emerald_value|floatformat:"-2" }}
+                        </span>
+                    {% endif %}
+                    {% if ach.Achivement.diamond_value %}
+                        <span class="tier-badge {% if ach.current_value >= ach.Achivement.diamond_value %}tier-badge-diamond{% else %}tier-badge-locked{% endif %}">
+                            💎 {{ ach.Achivement.diamond_value|floatformat:"-2" }}
+                        </span>
+                    {% endif %}
                 {% endif %}
             </div>
         </div>

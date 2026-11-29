@@ -1008,6 +1008,11 @@ class Achivements_database(models.Model):
     image = models.FileField(upload_to='achievements/', blank=True, null=True, verbose_name="Ikona úspěchu")
     name = models.CharField(max_length=50, verbose_name="Jméno úspěchu")
     description = models.CharField(max_length=200, verbose_name="Popis úspěchu")
+    one_time_earn = models.BooleanField(
+        default=False,
+        verbose_name="Jednorázový úspěch (pouze 250 TE)",
+        help_text="Pokud je zapnuto (True), hráč za splnění tohoto úspěchu získá jednorázově pouze 250 Temné esence (namísto součtu za jednotlivé úrovně)."
+    )
 
     bronze_value = models.FloatField(default=0, verbose_name="hodnota pro bronze", null=True, blank=True)
     silver_value = models.FloatField(default=0, verbose_name="hodnota pro silver", null=True, blank=True)
@@ -1146,6 +1151,16 @@ class Achivements_players(models.Model):
                 old_status = self.current_status
         old_rank = tier_ranks.get(old_status, 0)
 
+        already_earned_any_date = any([
+            bool(self.bronze_obtained_date),
+            bool(self.silver_obtained_date),
+            bool(self.gold_obtained_date),
+            bool(self.platinum_obtained_date),
+            bool(self.emerald_obtained_date),
+            bool(self.diamond_obtained_date),
+        ])
+        already_earned_before = (old_rank > 0) or already_earned_any_date
+
         d_val = self.Achivement.diamond_value
         e_val = self.Achivement.emerald_value
         p_val = self.Achivement.platinum_value
@@ -1166,6 +1181,7 @@ class Achivements_players(models.Model):
         essence_added = 0
         newly_unlocked_tiers = []
         now = timezone.now()
+        is_one_time = bool(getattr(self.Achivement, 'one_time_earn', False))
 
         for tier_name, threshold, reward, date_attr, cond_fn in tiers:
             if cond_fn(self.current_value, threshold):
@@ -1177,6 +1193,20 @@ class Achivements_players(models.Model):
                     if old_rank < tier_rank:
                         essence_added += reward
                         newly_unlocked_tiers.append((tier_name, reward))
+
+        # Pokud je úspěch jednorázový (one_time_earn=True), hráč při prvním splnění získá
+        # jednorázově pouze 250 Temné esence (a při případných dalších úpravách už 0 TE).
+        if is_one_time:
+            if highest_tier and not already_earned_before and newly_unlocked_tiers:
+                essence_added = 250
+                newly_unlocked_tiers = [(highest_tier, 250)]
+                # Označíme všechna data milníků, aby se odměna 250 TE již nikdy nemohla připsat podruhé
+                for _, _, _, date_attr, _ in tiers:
+                    if not getattr(self, date_attr):
+                        setattr(self, date_attr, now)
+            else:
+                essence_added = 0
+                newly_unlocked_tiers = []
 
         self.current_status = highest_tier
 
@@ -1192,12 +1222,23 @@ class Achivements_players(models.Model):
             if not target_char and self.player:
                 target_char = self.player.characters.first()
             char_label = target_char.name if target_char else (self.player.nickname or "Hráč")
-            tier_labels = ", ".join([f"{t.capitalize()} (+{r} TE)" for t, r in newly_unlocked_tiers])
+
+            if is_one_time:
+                log_message = (
+                    f"Postava {char_label} splnila jednorázový úspěch '{ach_title}'! "
+                    f"Získáno +{essence_added} Temné esence (celkem {self.player.temna_esence} TE)"
+                )
+            else:
+                tier_labels = ", ".join([f"{t.capitalize()} (+{r} TE)" for t, r in newly_unlocked_tiers])
+                log_message = (
+                    f"Postava {char_label} odemkla hodnost {tier_labels} v úspěchu '{ach_title}'! "
+                    f"Získáno +{essence_added} Temné esence (celkem {self.player.temna_esence} TE)"
+                )
 
             create_db_log(
                 character=target_char,
                 player=self.player,
-                message=f"Postava {char_label} odemkla hodnost {tier_labels} v úspěchu '{ach_title}'! Získáno +{essence_added} Temné esence (celkem {self.player.temna_esence} TE)",
+                message=log_message,
                 value=float(essence_added)
             )
 

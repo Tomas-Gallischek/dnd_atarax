@@ -2267,9 +2267,12 @@ def dm_create_achievement_template(request):
         except ValueError:
             return default
 
+    one_time_earn = request.POST.get('one_time_earn') in ('on', 'true', 'True', '1')
+
     new_template = Achivements_database(
         name=name,
         description=description,
+        one_time_earn=one_time_earn,
         bronze_value=parse_float('bronze_value', 1.0),
         silver_value=parse_float('silver_value', 1.0),
         gold_value=parse_float('gold_value', 1.0),
@@ -2281,7 +2284,7 @@ def dm_create_achievement_template(request):
         new_template.image = request.FILES['image']
     new_template.save()
 
-    log_dm(f"DM vytvořil novou šablonu úspěchu '{name}' (ID: {new_template.id})")
+    log_dm(f"DM vytvořil novou šablonu úspěchu '{name}' (ID: {new_template.id}, jednorázový: {one_time_earn})")
     messages.success(request, f"Nová šablona úspěchu „{name}“ byla úspěšně vytvořena!")
     return redirect(reverse('dm_site_app:achievements_management') + "?tab=templates")
 
@@ -2309,6 +2312,8 @@ def dm_edit_achievement_template(request, template_id):
 
     template.name = name
     template.description = description
+    if 'one_time_earn' in request.POST or 'has_one_time_field' in request.POST:
+        template.one_time_earn = request.POST.get('one_time_earn') in ('on', 'true', 'True', '1')
     template.bronze_value = parse_float('bronze_value', template.bronze_value or 1.0)
     template.silver_value = parse_float('silver_value', template.silver_value or 1.0)
     template.gold_value = parse_float('gold_value', template.gold_value or 1.0)
@@ -2324,7 +2329,7 @@ def dm_edit_achievement_template(request, template_id):
     for p_ach in template.achivements.all():
         p_ach.save()
 
-    log_dm(f"DM upravil šablonu úspěchu '{name}' (ID: {template.id})")
+    log_dm(f"DM upravil šablonu úspěchu '{name}' (ID: {template.id}, jednorázový: {template.one_time_earn})")
     messages.success(request, f"Šablona úspěchu „{name}“ byla úspěšně aktualizována!")
     return redirect(reverse('dm_site_app:achievements_management') + "?tab=templates")
 
