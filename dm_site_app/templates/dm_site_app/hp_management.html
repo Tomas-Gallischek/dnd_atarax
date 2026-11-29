@@ -1,0 +1,727 @@
+{% extends "dm_site_app/base_dm.html" %}
+{% load static %}
+
+{% block title %}DnD Atarax - Správa životů hráčů{% endblock %}
+
+{% block extra_dm_head %}
+<link rel="stylesheet" href="{% static 'dm_site_app/css/pvp_arena.css' %}">
+<style>
+.hp-mgmt-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-heal-all-party {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.4));
+    color: #6ee7b7;
+    border: 1px solid #10b981;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-heal-all-party:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.38), rgba(5, 150, 105, 0.6));
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+    transform: translateY(-1px);
+}
+
+.btn-heal-full-card {
+    margin-top: 6px;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #6ee7b7;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.btn-heal-full-card:hover {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: #10b981;
+    color: #ffffff;
+}
+
+.in-fight-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+</style>
+{% endblock %}
+
+{% block dm_content %}
+<div class="arena-wrapper">
+
+    <!-- Horní ovládací lišta DM -->
+    <header class="arena-topbar">
+        <div class="arena-title-group">
+            <h1><span>❤️</span> Správa životů hráčů</h1>
+            <p class="arena-subtitle">Okamžitá úprava aktuálních životů (HP) všech postav s optimistickým ukládáním — maximální životy zůstávají beze změny</p>
+        </div>
+
+        <div class="hp-mgmt-topbar-actions">
+            <span id="syncIndicator" class="sync-status-indicator">
+                <span>●</span> Vše uloženo
+            </span>
+            {% if all_chars %}
+            <button type="button" class="btn-heal-all-party" id="btnHealAllParty" title="Obnovit aktuální životy všech postav na jejich maximum (např. Dlouhý odpočinek)">
+                <span>💚</span> Vyléčit všechny na Max HP
+            </button>
+            {% endif %}
+            <a href="{% url 'dm_site_app:pvp_arena' %}" class="btn-arena-link">
+                <span>⚔️</span> Bojová Aréna
+            </a>
+            <a href="{% url 'dm_site_app:tools' %}" class="btn-arena-link">
+                <span>&larr;</span> Zpět na Nástroje
+            </a>
+        </div>
+    </header>
+
+    <!-- SEKCE: VŠICHNI HRDINOVÉ DRUŽINY -->
+    <section class="arena-section">
+        <div class="section-header">
+            <h2 class="section-title title-players">
+                <span>🛡️</span> Všechny postavy hráčů
+                <span class="section-count-badge">{{ all_chars|length }}</span>
+            </h2>
+        </div>
+
+        <div class="cards-grid">
+            {% for player in all_chars %}
+            <article class="character-card player-card {% if player.current_hp_val <= 0 %}is-defeated{% endif %}"
+                     id="card-player-{{ player.id }}"
+                     data-entity-type="player"
+                     data-entity-id="{{ player.id }}"
+                     data-current-hp="{{ player.current_hp_val }}"
+                     data-confirmed-hp="{{ player.current_hp_val }}"
+                     data-max-hp="{{ player.max_hp }}">
+
+                <div class="defeated-banner">V bezvědomí</div>
+
+                <div>
+                    <!-- Hlavička karty -->
+                    <div class="card-header" data-action="open-detail" role="button" tabindex="0" title="Klikněte pro zobrazení detailů">
+                        <div class="card-title-wrap">
+                            <h3>{{ player.name }}</h3>
+                            <p class="card-subtitle">
+                                {{ player.race|default:"" }} {{ player.character_class|default:"Dobrodruh" }}
+                                {% if player.player.nickname %}&bull; ({{ player.player.nickname }}){% endif %}
+                            </p>
+                        </div>
+                        <div class="card-header-actions">
+                            {% if player.in_fight %}
+                            <span class="in-fight-tag" title="Postava je aktuálně zařazena v Bojové Aréně">⚔️ V boji</span>
+                            {% endif %}
+                            <div class="card-cr-badge" title="Úroveň postavy">
+                                Úroveň {{ player.level }}
+                            </div>
+                            <button type="button" class="btn-card-inspect" title="Zobrazit podrobné statistiky" aria-label="Zobrazit detail">
+                                🔍 Detail
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hlavní část karty: Portrét + Rychlá obrana -->
+                    <div class="card-main">
+                        <div class="portrait-container" data-action="open-detail" role="button" tabindex="0" title="Klikněte pro zobrazení detailů" aria-label="Zobrazit detailní statistiky">
+                            <img src="{{ player.profile_image_url }}" alt="{{ player.name }}" class="card-portrait" loading="lazy">
+                            {% if player.frame_url %}
+                            <img src="{{ player.frame_url }}" alt="" class="char-avatar-frame" aria-hidden="true">
+                            {% endif %}
+                            <div class="portrait-hover-hint">🔍 Detail</div>
+                        </div>
+
+                        <!-- Rychlé obranné statistiky -->
+                        <div class="quick-stats">
+                            <div class="quick-badge" title="Třída zbroje">
+                                <span class="quick-badge-label">🛡️ AC</span>
+                                <span class="quick-badge-val">{{ player.armor_class|default:10 }}</span>
+                            </div>
+                            <div class="quick-badge" title="Rychlost pohybu">
+                                <span class="quick-badge-label">👢 Rychlost</span>
+                                <span class="quick-badge-val">{{ player.speed|default:30 }} ft</span>
+                            </div>
+                            <div class="quick-badge" title="Zlaťáky">
+                                <span class="quick-badge-label">💰 Mince</span>
+                                <span class="quick-badge-val">{{ player.gold }} zl {{ player.silver }} st</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pásek základních vlastností (Ability Scores) -->
+                    <div class="ability-scores-strip">
+                        <div class="ability-chip" title="Síla">
+                            <span class="ability-name">SIL</span>
+                            <span class="ability-score">{{ player.strength|default:10 }}</span>
+                            <span class="ability-mod">{{ player.str_mod }}</span>
+                        </div>
+                        <div class="ability-chip" title="Obratnost">
+                            <span class="ability-name">OBR</span>
+                            <span class="ability-score">{{ player.dexterity|default:10 }}</span>
+                            <span class="ability-mod">{{ player.dex_mod }}</span>
+                        </div>
+                        <div class="ability-chip" title="Odolnost">
+                            <span class="ability-name">ODL</span>
+                            <span class="ability-score">{{ player.constitution|default:10 }}</span>
+                            <span class="ability-mod">{{ player.con_mod }}</span>
+                        </div>
+                        <div class="ability-chip" title="Inteligence">
+                            <span class="ability-name">INT</span>
+                            <span class="ability-score">{{ player.intelligence|default:10 }}</span>
+                            <span class="ability-mod">{{ player.int_mod }}</span>
+                        </div>
+                        <div class="ability-chip" title="Moudrost">
+                            <span class="ability-name">MDR</span>
+                            <span class="ability-score">{{ player.wisdom|default:10 }}</span>
+                            <span class="ability-mod">{{ player.wis_mod }}</span>
+                        </div>
+                        <div class="ability-chip" title="Charisma">
+                            <span class="ability-name">CHA</span>
+                            <span class="ability-score">{{ player.charisma|default:10 }}</span>
+                            <span class="ability-mod">{{ player.cha_mod }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Spodní interaktivní sekce: Životy (HP Kalkulačka - totožná s Arénou) -->
+                <div class="health-control-wrap">
+                    <div class="health-header">
+                        <span class="health-label">❤️ Aktuální životy</span>
+                        <div class="health-values-display">
+                            <span class="hp-current" id="hp-val-player-{{ player.id }}">{{ player.current_hp_val }}</span>
+                            <span class="hp-max">/ {{ player.max_hp }} HP</span>
+                        </div>
+                    </div>
+
+                    <div class="hp-bar-bg" aria-hidden="true">
+                        <div class="hp-bar-fill" id="hp-bar-player-{{ player.id }}"></div>
+                    </div>
+
+                    <div class="health-buttons">
+                        <button type="button" class="btn-hp btn-hp-minus" data-action="decrement" data-step="1" title="Ubrat 1 HP" aria-label="Ubrat 1 život">
+                            &minus; 1
+                        </button>
+                        <button type="button" class="btn-hp btn-hp-minus btn-hp-step" data-action="decrement" data-step="5" title="Ubrat 5 HP" aria-label="Ubrat 5 životů">
+                            &minus; 5
+                        </button>
+                        <button type="button" class="btn-hp btn-hp-plus btn-hp-step" data-action="increment" data-step="5" title="Přidat 5 HP" aria-label="Přidat 5 životů">
+                            + 5
+                        </button>
+                        <button type="button" class="btn-hp btn-hp-plus" data-action="increment" data-step="1" title="Přidat 1 HP" aria-label="Přidat 1 život">
+                            + 1
+                        </button>
+                    </div>
+
+                    <div class="health-custom-wrap">
+                        <div class="health-custom-group">
+                            <input type="number"
+                                   class="hp-custom-input"
+                                   min="1"
+                                   max="999"
+                                   placeholder="Zadat HP..."
+                                   inputmode="numeric"
+                                   title="Zadejte číslo (Enter = ubrat HP, Shift+Enter = přidat HP)"
+                                   aria-label="Hodnota životů">
+                            <button type="button" class="btn-custom-hp btn-custom-dmg" data-action="custom-dmg" title="Odebrat zadaný počet HP (nebo Enter)">
+                                ⚔️ Ubrat
+                            </button>
+                            <button type="button" class="btn-custom-hp btn-custom-heal" data-action="custom-heal" title="Přidat zadaný počet HP (nebo Shift+Enter)">
+                                💚 Přidat
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn-heal-full-card" data-action="heal-max" title="Obnovit aktuální životy postavy na její maximum ({{ player.max_hp }} HP)">
+                        ✨ Obnovit na maximum ({{ player.max_hp }} HP)
+                    </button>
+                </div>
+
+                <!-- Skrytá data pro zobrazení v modálním okně detailu -->
+                <div class="character-modal-data" aria-hidden="true">
+                    <div class="modal-profile-header">
+                        <div class="modal-portrait-wrap">
+                            <img src="{{ player.profile_image_url }}" alt="{{ player.name }}" class="modal-portrait">
+                            {% if player.frame_url %}
+                            <img src="{{ player.frame_url }}" alt="" class="char-avatar-frame" aria-hidden="true">
+                            {% endif %}
+                        </div>
+                        <div class="modal-profile-meta">
+                            <div class="modal-badges-row">
+                                <span class="modal-pill pill-player-level">Úroveň {{ player.level }}</span>
+                                <span class="modal-pill pill-player-coins">💰 {{ player.gold }} zl {{ player.silver }} st</span>
+                            </div>
+                            <div class="modal-specs-grid">
+                                <div class="spec-item">
+                                    <span class="spec-label">👤 Hráč:</span>
+                                    <span class="spec-value"><strong>{{ player.player.nickname|default:player.player.user.username }}</strong></span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">⚔️ Povolání:</span>
+                                    <span class="spec-value">{{ player.character_class|default:"Dobrodruh" }} (Úr. {{ player.level }})</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">🛡️ Třída zbroje:</span>
+                                    <span class="spec-value">AC {{ player.armor_class|default:10 }}</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">❤️ Životy:</span>
+                                    <span class="spec-value"><strong class="modal-hp-live-val">{{ player.current_hp_val }}</strong> / {{ player.max_hp }} HP</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">🧝 Rasa:</span>
+                                    <span class="spec-value">{{ player.race|default:"Neuvedeno" }}</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">👢 Rychlost:</span>
+                                    <span class="spec-value">{{ player.speed|default:30 }} stop</span>
+                                </div>
+                                {% if player.alignment %}
+                                <div class="spec-item">
+                                    <span class="spec-label">⚖️ Přesvědčení:</span>
+                                    <span class="spec-value">{{ player.alignment }}</span>
+                                </div>
+                                {% endif %}
+                                {% if player.background %}
+                                <div class="spec-item">
+                                    <span class="spec-label">📜 Zázemí:</span>
+                                    <span class="spec-value">{{ player.background }}</span>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-block">
+                        <h4 class="modal-block-heading">Základní vlastnosti</h4>
+                        <div class="modal-abilities-grid">
+                            <div class="modal-ability-card">
+                                <span class="ab-name">SIL</span>
+                                <span class="ab-score">{{ player.strength|default:10 }}</span>
+                                <span class="ab-mod">{{ player.str_mod }}</span>
+                            </div>
+                            <div class="modal-ability-card">
+                                <span class="ab-name">OBR</span>
+                                <span class="ab-score">{{ player.dexterity|default:10 }}</span>
+                                <span class="ab-mod">{{ player.dex_mod }}</span>
+                            </div>
+                            <div class="modal-ability-card">
+                                <span class="ab-name">ODL</span>
+                                <span class="ab-score">{{ player.constitution|default:10 }}</span>
+                                <span class="ab-mod">{{ player.con_mod }}</span>
+                            </div>
+                            <div class="modal-ability-card">
+                                <span class="ab-name">INT</span>
+                                <span class="ab-score">{{ player.intelligence|default:10 }}</span>
+                                <span class="ab-mod">{{ player.int_mod }}</span>
+                            </div>
+                            <div class="modal-ability-card">
+                                <span class="ab-name">MDR</span>
+                                <span class="ab-score">{{ player.wisdom|default:10 }}</span>
+                                <span class="ab-mod">{{ player.wis_mod }}</span>
+                            </div>
+                            <div class="modal-ability-card">
+                                <span class="ab-name">CHA</span>
+                                <span class="ab-score">{{ player.charisma|default:10 }}</span>
+                                <span class="ab-mod">{{ player.cha_mod }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if player.saving_throws_list or player.skills_list or player.proficiencies_list %}
+                    <div class="modal-block">
+                        <h4 class="modal-block-heading">Záchranné hody, dovednosti a zdatnosti</h4>
+                        {% if player.saving_throws_list %}
+                        <p class="modal-line"><span class="line-label">🎯 Záchranné hody:</span> <span class="line-val">{{ player.saving_throws_list|join:", " }}</span></p>
+                        {% endif %}
+                        {% if player.skills_list %}
+                        <p class="modal-line"><span class="line-label">⭐ Dovednosti:</span> <span class="line-val">{{ player.skills_list|join:", " }}</span></p>
+                        {% endif %}
+                        {% if player.proficiencies_list %}
+                        <p class="modal-line"><span class="line-label">🛠️ Zdatnosti:</span> <span class="line-val">{{ player.proficiencies_list|join:", " }}</span></p>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+            </article>
+            {% empty %}
+            <div class="arena-empty-state">
+                <div class="empty-icon">👥</div>
+                <h3>Žádné postavy hráčů v databázi</h3>
+                <p>V databázi zatím nejsou vytvořeny žádné postavy hráčů.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+</div>
+
+<!-- NATIVNÍ MODÁLNÍ OKNO PRO DETAIL POSTAVY -->
+<dialog id="characterDetailModal" class="character-detail-dialog theme-player" closedby="any" aria-labelledby="modalCharacterName">
+    <div class="modal-dialog-content">
+        <header class="modal-dialog-header">
+            <div class="modal-header-info">
+                <span id="modalTypeBadge" class="modal-type-badge badge-player">Hrdina</span>
+                <h2 id="modalCharacterName" class="modal-character-name">Jméno</h2>
+                <p id="modalCharacterMeta" class="modal-character-meta">Podtitul</p>
+            </div>
+            <button type="button" class="modal-close-btn" id="modalCloseBtn" aria-label="Zavřít okno detailu (Esc)" title="Zavřít (Esc)">
+                ✕
+            </button>
+        </header>
+
+        <div class="modal-dialog-body" id="modalDynamicBody">
+            <!-- Dynamicky naplněný obsah z karty -->
+        </div>
+    </div>
+</dialog>
+
+<!-- CSRF Token pro AJAX požadavky -->
+{% csrf_token %}
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    function getCsrfToken() {
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        return input ? input.value : "";
+    }
+
+    const syncIndicator = document.getElementById("syncIndicator");
+    const updateApiUrl = "{% url 'dm_site_app:api_update_hp' %}";
+
+    // Mapa čekajících změn pro optimistický dávkový zápis
+    const pendingHpMap = new Map();
+    let batchTimer = null;
+    const DEBOUNCE_DELAY_MS = 450;
+
+    // Inicializace HP barů všech karet
+    document.querySelectorAll(".character-card").forEach(card => {
+        updateCardHpVisuals(card, false);
+    });
+
+    // Nastaví novou hodnotu aktuálních životů na kartě (optimistický update v UI + zařazení do fronty)
+    function setCardCurrentHp(card, targetHp, isIncrement) {
+        if (!card) return;
+
+        const entityType = card.dataset.entityType || "player";
+        const entityId = card.dataset.entityId;
+        let newHp = parseInt(targetHp, 10);
+        if (isNaN(newHp) || newHp < 0) newHp = 0;
+
+        const prevHp = parseInt(card.dataset.currentHp, 10);
+        if (prevHp === newHp) return;
+
+        // Optimistický update v DOMu ihned před odpovědí serveru
+        card.dataset.currentHp = newHp;
+        updateCardHpVisuals(card, true, isIncrement);
+
+        const key = `${entityType}_${entityId}`;
+        pendingHpMap.set(key, {
+            entity_type: entityType,
+            entity_id: entityId,
+            current_hp: newHp,
+            source: "hp_management"
+        });
+
+        if (syncIndicator) {
+            syncIndicator.innerHTML = "<span>⏳</span> Ukládání změn...";
+            syncIndicator.className = "sync-status-indicator is-syncing";
+        }
+
+        clearTimeout(batchTimer);
+        batchTimer = setTimeout(flushBatchUpdates, DEBOUNCE_DELAY_MS);
+    }
+
+    function applyCardHpDelta(card, delta) {
+        if (!card || delta === 0) return;
+        const maxHp = parseInt(card.dataset.maxHp, 10) || 10;
+        let currentHp = parseInt(card.dataset.currentHp, 10);
+        if (isNaN(currentHp)) currentHp = maxHp;
+
+        const newHp = Math.max(0, currentHp + delta);
+        setCardCurrentHp(card, newHp, delta > 0);
+    }
+
+    // Obsluha kliknutí na tlačítka (-1, -5, +5, +1, vlastní Ubrat / Přidat, Obnovit na maximum)
+    document.addEventListener("click", (e) => {
+        // 1. Rychlá tlačítka (+-1, +-5)
+        const btn = e.target.closest(".btn-hp");
+        if (btn) {
+            const card = btn.closest(".character-card");
+            if (!card) return;
+
+            const step = parseInt(btn.dataset.step, 10) || 1;
+            const isIncrement = btn.dataset.action === "increment";
+            applyCardHpDelta(card, isIncrement ? step : -step);
+            return;
+        }
+
+        // 2. Tlačítka pro ručně zadanou hodnotu (⚔️ Ubrat / 💚 Přidat)
+        const customBtn = e.target.closest(".btn-custom-hp");
+        if (customBtn) {
+            const card = customBtn.closest(".character-card");
+            if (!card) return;
+
+            const input = card.querySelector(".hp-custom-input");
+            if (!input) return;
+
+            const val = parseInt(input.value, 10);
+            if (isNaN(val) || val <= 0) {
+                input.focus();
+                return;
+            }
+
+            const isHeal = customBtn.dataset.action === "custom-heal";
+            applyCardHpDelta(card, isHeal ? val : -val);
+            input.value = "";
+            input.focus();
+            return;
+        }
+
+        // 3. Obnovit životy jedné postavy na její maximum
+        const fullCardBtn = e.target.closest("[data-action='heal-max']");
+        if (fullCardBtn) {
+            const card = fullCardBtn.closest(".character-card");
+            if (!card) return;
+            const maxHp = parseInt(card.dataset.maxHp, 10) || 10;
+            setCardCurrentHp(card, maxHp, true);
+            return;
+        }
+    });
+
+    // Hromadné vyléčení všech postav na jejich Max HP
+    const btnHealAllParty = document.getElementById("btnHealAllParty");
+    if (btnHealAllParty) {
+        btnHealAllParty.addEventListener("click", () => {
+            document.querySelectorAll(".character-card").forEach(card => {
+                const maxHp = parseInt(card.dataset.maxHp, 10) || 10;
+                setCardCurrentHp(card, maxHp, true);
+            });
+        });
+    }
+
+    // Klávesová zkratka: Enter v poli pro zadání HP (Enter = Ubrat, Shift+Enter = Přidat)
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target && e.target.classList.contains("hp-custom-input")) {
+            e.preventDefault();
+            const input = e.target;
+            const card = input.closest(".character-card");
+            if (!card) return;
+
+            const val = parseInt(input.value, 10);
+            if (isNaN(val) || val <= 0) return;
+
+            const isHeal = e.shiftKey;
+            applyCardHpDelta(card, isHeal ? val : -val);
+            input.value = "";
+        }
+    });
+
+    // Vizuální aktualizace karty (číslo, progress bar, barvy, stav v bezvědomí)
+    function updateCardHpVisuals(card, triggerPulse = false, isIncrement = false) {
+        const entityType = card.dataset.entityType;
+        const entityId = card.dataset.entityId;
+        const maxHp = parseInt(card.dataset.maxHp, 10) || 10;
+        const currentHp = parseInt(card.dataset.currentHp, 10) || 0;
+
+        const hpValSpan = document.getElementById(`hp-val-${entityType}-${entityId}`);
+        const hpBar = document.getElementById(`hp-bar-${entityType}-${entityId}`);
+
+        if (hpValSpan) {
+            hpValSpan.textContent = currentHp;
+
+            if (triggerPulse) {
+                const pulseClass = isIncrement ? "pulse-up" : "pulse-down";
+                hpValSpan.classList.remove("pulse-up", "pulse-down");
+                void hpValSpan.offsetWidth;
+                hpValSpan.classList.add(pulseClass);
+                setTimeout(() => {
+                    hpValSpan.classList.remove(pulseClass);
+                }, 220);
+            }
+        }
+
+        if (hpBar) {
+            const pct = Math.min(100, Math.max(0, Math.round((currentHp / maxHp) * 100)));
+            hpBar.style.width = `${pct}%`;
+
+            hpBar.classList.remove("hp-mid", "hp-low", "hp-dead");
+            if (currentHp <= 0) {
+                hpBar.classList.add("hp-dead");
+            } else if (pct <= 25) {
+                hpBar.classList.add("hp-low");
+            } else if (pct <= 50) {
+                hpBar.classList.add("hp-mid");
+            }
+        }
+
+        if (currentHp <= 0) {
+            card.classList.add("is-defeated");
+        } else {
+            card.classList.remove("is-defeated");
+        }
+    }
+
+    // Dávkové odeslání změn do databáze s potvrzením či rollbackem při chybě
+    function flushBatchUpdates() {
+        if (pendingHpMap.size === 0) return;
+
+        const updates = Array.from(pendingHpMap.values());
+        pendingHpMap.clear();
+
+        fetch(updateApiUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCsrfToken()
+            },
+            body: JSON.stringify({
+                source: "hp_management",
+                updates: updates
+            })
+        })
+        .then(response => {
+            if (!response.ok) throw new Error("Chyba při ukládání");
+            return response.json();
+        })
+        .then(data => {
+            if (!data.success) throw new Error(data.error || "Chyba uložení");
+            if (Array.isArray(data.saved)) {
+                data.saved.forEach(rec => {
+                    const card = document.getElementById(`card-${rec.entity_type}-${rec.id}`);
+                    if (card) {
+                        card.dataset.confirmedHp = rec.current_hp;
+                        // Pokud uživatel mezitím neprovedl další kliknutí, synchronizujeme potvrzenou hodnotu
+                        const pendingKey = `${rec.entity_type}_${rec.id}`;
+                        if (!pendingHpMap.has(pendingKey)) {
+                            card.dataset.currentHp = rec.current_hp;
+                            updateCardHpVisuals(card, false);
+                        }
+                    }
+                });
+            }
+            if (syncIndicator && pendingHpMap.size === 0) {
+                syncIndicator.innerHTML = "<span>●</span> Vše uloženo";
+                syncIndicator.className = "sync-status-indicator";
+            }
+        })
+        .catch(err => {
+            console.error("Chyba synchronizace životů:", err);
+            // Rollback optimistického updatu na poslední potvrzenou hodnotu z DB
+            updates.forEach(u => {
+                const pendingKey = `${u.entity_type}_${u.entity_id}`;
+                if (!pendingHpMap.has(pendingKey)) {
+                    const card = document.getElementById(`card-${u.entity_type}-${u.entity_id}`);
+                    if (card && card.dataset.confirmedHp !== undefined) {
+                        card.dataset.currentHp = card.dataset.confirmedHp;
+                        updateCardHpVisuals(card, false);
+                    }
+                }
+            });
+            if (syncIndicator) {
+                syncIndicator.innerHTML = "<span>⚠️</span> Chyba zápisu!";
+                syncIndicator.className = "sync-status-indicator is-error";
+            }
+        });
+    }
+
+    window.addEventListener("beforeunload", () => {
+        if (pendingHpMap.size > 0) {
+            flushBatchUpdates();
+        }
+    });
+
+    // Modální okno detailu postavy (stejné jako v Aréně)
+    const detailModal = document.getElementById("characterDetailModal");
+    const modalCloseBtn = document.getElementById("modalCloseBtn");
+    const modalDynamicBody = document.getElementById("modalDynamicBody");
+    const modalCharacterName = document.getElementById("modalCharacterName");
+    const modalCharacterMeta = document.getElementById("modalCharacterMeta");
+
+    function openCharacterDetail(card) {
+        if (!detailModal || !card) return;
+        const template = card.querySelector(".character-modal-data");
+        if (!template) return;
+
+        const titleEl = card.querySelector(".card-title-wrap h3");
+        const subtitleEl = card.querySelector(".card-subtitle");
+        if (modalCharacterName && titleEl) {
+            modalCharacterName.textContent = titleEl.textContent.trim();
+        }
+        if (modalCharacterMeta && subtitleEl) {
+            modalCharacterMeta.textContent = subtitleEl.textContent.trim();
+        }
+
+        if (modalDynamicBody) {
+            modalDynamicBody.innerHTML = template.innerHTML;
+            const liveHp = card.dataset.currentHp;
+            const liveHpEl = modalDynamicBody.querySelector(".modal-hp-live-val");
+            if (liveHpEl && liveHp !== undefined) {
+                liveHpEl.textContent = liveHp;
+            }
+            modalDynamicBody.scrollTop = 0;
+        }
+
+        detailModal.showModal();
+    }
+
+    document.addEventListener("click", (e) => {
+        if (e.target.closest(".health-control-wrap") || e.target.closest(".btn-hp")) {
+            return;
+        }
+        const trigger = e.target.closest(".portrait-container, .btn-card-inspect, .card-header");
+        if (trigger) {
+            const card = trigger.closest(".character-card");
+            if (card) {
+                openCharacterDetail(card);
+            }
+        }
+    });
+
+    if (modalCloseBtn && detailModal) {
+        modalCloseBtn.addEventListener("click", () => detailModal.close());
+    }
+
+    if (detailModal && !('closedBy' in HTMLDialogElement.prototype)) {
+        detailModal.addEventListener("click", (event) => {
+            if (event.target !== detailModal) return;
+            const rect = detailModal.getBoundingClientRect();
+            const isContent = (
+                rect.top <= event.clientY &&
+                event.clientY <= rect.top + rect.height &&
+                rect.left <= event.clientX &&
+                event.clientX <= rect.left + rect.width
+            );
+            if (!isContent) {
+                detailModal.close();
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

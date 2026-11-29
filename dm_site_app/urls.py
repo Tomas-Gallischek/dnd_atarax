@@ -33,6 +33,7 @@ urlpatterns = [
     path('kronika_edit/', views.kronika_edit, name='kronika_edit'),
     path('golds-management/', views.golds_management, name='golds-management'),
     path('add_gold/', views.add_gold, name='add_gold'),
+    path('hp-management/', views.hp_management, name='hp_management'),
     path('monster_gen_page/', views.monster_gen_page, name='monster_gen_page'),
     path('random_monster_gen/', views.random_monster_gen, name='random_monster_gen'),
     path('remove_mob/<int:mob_id>/', views.remove_mob, name='remove_mob'),

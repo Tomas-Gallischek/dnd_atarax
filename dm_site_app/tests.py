@@ -1251,6 +1251,111 @@ class HexbladeSpellsTests(TestCase):
         self.assertTrue(active_sb.is_xhantar)
 
 
+class HpManagementToolTests(TestCase):
+    """Testy pro nový DM nástroj Správa životů hráčů (/dm/hp-management/)."""
+
+    def setUp(self):
+        self.dm_user = User.objects.create_user(username='dm_hp', password='123', is_staff=True)
+        self.dm_player = Player.objects.create(user=self.dm_user, nickname='DungeonMasterHP', admin=True)
+
+        self.player_user = User.objects.create_user(username='player_hp', password='123', is_staff=False)
+        self.player = Player.objects.create(user=self.player_user, nickname='HrdinaHP', admin=False)
+
+        self.char = Char_info.objects.create(
+            player=self.player,
+            name='Aragorn',
+            character_class='Hraničář',
+            race='Člověk',
+            level=5,
+            hit_points_max=45,
+            hit_points_current=30,
+            in_fight=False,  # Postava není v aréně, přesto musí být ve Správě životů!
+        )
+
+    def test_hp_management_page_and_tools_link(self):
+        # Běžný hráč nemá přístup
+        self.client.force_login(self.player_user)
+        res_forbidden = self.client.get(reverse('dm_site_app:hp_management'))
+        self.assertNotEqual(res_forbidden.status_code, 200)
+
+        # DM vidí odkaz v DM Nástrojích i samotnou stránku se všemi postavami
+        self.client.force_login(self.dm_user)
+        res_tools = self.client.get(reverse('dm_site_app:tools'))
+        self.assertEqual(res_tools.status_code, 200)
+        self.assertContains(res_tools, 'Správa životů hráčů')
+        self.assertContains(res_tools, reverse('dm_site_app:hp_management'))
+
+        res_hp = self.client.get(reverse('dm_site_app:hp_management'))
+        self.assertEqual(res_hp.status_code, 200)
+        self.assertContains(res_hp, 'Správa životů hráčů')
+        self.assertContains(res_hp, 'Aragorn')
+        self.assertContains(res_hp, 'data-step="1"')
+        self.assertContains(res_hp, 'data-step="5"')
+        self.assertContains(res_hp, 'hp-custom-input')
+
+    def test_api_update_hp_changes_only_current_hp_never_max_hp(self):
+        import json
+        self.client.force_login(self.dm_user)
+        url = reverse('dm_site_app:api_update_hp')
+
+        # 1. Optimistický update po ubrání 5 HP (30 -> 25), max_hp=45 musí zůstat 45
+        res1 = self.client.post(
+            url,
+            data=json.dumps({
+                'source': 'hp_management',
+                'updates': [{
+                    'entity_type': 'player',
+                    'entity_id': self.char.id,
+                    'current_hp': 25,
+                    'source': 'hp_management',
+                }]
+            }),
+            content_type='application/json'
+        )
+        self.assertEqual(res1.status_code, 200)
+        data1 = res1.json()
+        self.assertTrue(data1['success'])
+        self.char.refresh_from_db()
+        self.assertEqual(self.char.hit_points_current, 25)
+        self.assertEqual(self.char.hit_points_max, 45)
+
+        # 2. Číselné přidání nad rámec / přes delta (+10 -> 35), max_hp=45 musí zůstat 45
+        res2 = self.client.post(
+            url,
+            data=json.dumps({
+                'source': 'hp_management',
+                'updates': [{
+                    'entity_type': 'player',
+                    'entity_id': self.char.id,
+                    'delta': 10,
+                }]
+            }),
+            content_type='application/json'
+        )
+        self.assertEqual(res2.status_code, 200)
+        self.char.refresh_from_db()
+        self.assertEqual(self.char.hit_points_current, 35)
+        self.assertEqual(self.char.hit_points_max, 45)
+
+        # 3. Záporná hodnota se ořízne na 0, max_hp=45 zůstává nedotčeno
+        res3 = self.client.post(
+            url,
+            data=json.dumps({
+                'updates': [{
+                    'entity_type': 'player',
+                    'entity_id': self.char.id,
+                    'current_hp': -15,
+                }]
+            }),
+            content_type='application/json'
+        )
+        self.assertEqual(res3.status_code, 200)
+        self.char.refresh_from_db()
+        self.assertEqual(self.char.hit_points_current, 0)
+        self.assertEqual(self.char.hit_points_max, 45)
+
+
+
 
 
 

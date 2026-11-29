@@ -652,6 +652,17 @@ def golds_management(request):
     }
     return render(request, 'dm_site_app/golds_management.html', context)
 
+
+@dm_required
+def hp_management(request):
+    """Správa aktuálních životů (HP) všech postav hráčů mimo i v aréně."""
+    all_chars = Char_info.objects.select_related('player', 'player__user').all()
+    context = {
+        'all_chars': all_chars,
+        'current_page': 'hp_management',
+    }
+    return render(request, 'dm_site_app/hp_management.html', context)
+
 @dm_required
 def add_gold(request):
     """Přidání/odebrání zlaťáků postavě (ručně i pomocí rychlých tlačítek +/- 0.5 a +/- 1)."""
@@ -1194,42 +1205,74 @@ def api_update_hp(request):
     """
     API endpoint pro dávkový pozitivní update aktuálních životů (HP)
     pro monstra (Monsters_Active) i postavy hráčů (Char_info).
+    Vždy upravuje pouze aktuální životy (hit_points_current / current_hp), nikoliv maximální!
     """
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'Pouze metoda POST'}, status=405)
 
     try:
-        data = json.loads(request.body)
+        if request.content_type and 'application/json' in request.content_type:
+            data = json.loads(request.body)
+        elif request.body:
+            try:
+                data = json.loads(request.body)
+            except Exception:
+                data = request.POST.dict()
+        else:
+            data = request.POST.dict()
+
+        source_label = data.get('source', 'Aréna')
         updates = data.get('updates')
         if updates is None:
             updates = [data]
 
         saved_records = []
         for item in updates:
-            entity_type = item.get('entity_type')
-            entity_id = item.get('entity_id')
-            new_hp = int(item.get('current_hp'))
+            entity_type = item.get('entity_type') or 'player'
+            entity_id = item.get('entity_id') or item.get('char_id')
 
             if entity_type == 'mob':
                 mob = Monsters_Active.objects.get(id=entity_id)
                 old_hp = mob.current_hp
+                if 'delta' in item and item.get('current_hp') is None:
+                    new_hp = max(0, (old_hp if old_hp is not None else mob.hit_points) + int(item.get('delta', 0)))
+                else:
+                    new_hp = max(0, int(item.get('current_hp')))
                 mob.current_hp = new_hp
                 mob.save(update_fields=['current_hp'])
-                saved_records.append({'entity_type': 'mob', 'id': mob.id, 'current_hp': mob.current_hp})
+                saved_records.append({
+                    'entity_type': 'mob',
+                    'id': mob.id,
+                    'current_hp': mob.current_hp,
+                    'max_hp': mob.hit_points,
+                })
                 log_hp("Změna HP monstra", f"{mob.name_cz or mob.name_en}: {old_hp} -> {new_hp}/{mob.hit_points} HP")
             elif entity_type == 'player':
                 player = Char_info.objects.get(id=entity_id)
                 old_hp = player.hit_points_current
+                if 'delta' in item and item.get('current_hp') is None:
+                    base_hp = old_hp if old_hp is not None else player.max_hp
+                    new_hp = max(0, base_hp + int(item.get('delta', 0)))
+                else:
+                    new_hp = max(0, int(item.get('current_hp')))
+                # Striktně měníme pouze aktuální životy (hit_points_current), hit_points_max zůstává nedotčeno!
                 player.hit_points_current = new_hp
                 player._skip_auto_log = True
                 player.save(update_fields=['hit_points_current'])
-                saved_records.append({'entity_type': 'player', 'id': player.id, 'current_hp': player.hit_points_current})
+                saved_records.append({
+                    'entity_type': 'player',
+                    'id': player.id,
+                    'current_hp': player.hit_points_current,
+                    'max_hp': player.hit_points_max,
+                })
                 log_hp("Změna HP hráče", f"{player.name}: {old_hp} -> {new_hp}/{player.hit_points_max} HP")
                 if old_hp != new_hp:
+                    item_source = item.get('source') or source_label
+                    prefix = "Správa životů (DM)" if item_source == 'hp_management' else "Aréna (DM)"
                     create_db_log(
                         character=player,
                         player=player.player,
-                        message=f"Aréna (DM): Postavě {player.name} se změnily životy (HP): {old_hp} -> {new_hp}/{player.hit_points_max}",
+                        message=f"{prefix}: Postavě {player.name} se změnily životy (HP): {old_hp} -> {new_hp}/{player.hit_points_max}",
                         value=float(new_hp - (old_hp or 0))
                     )
 
