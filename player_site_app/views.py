@@ -3349,22 +3349,20 @@ def reputace_view(request, char_id=None):
 
     if character:
         # 1. Ostatní postavy v kampani, které může aktivní postava hodnotit
-        other_chars_qs = Char_info.objects.exclude(id=character.id).select_related(
+        # Skryté postavy (is_public=False) se v reputaci nikdy nezobrazují, dokud je DM neodkryje.
+        other_chars_qs = Char_info.objects.filter(is_public=True).exclude(id=character.id).select_related(
             'player',
             'active_icon__item',
             'active_name_effect__item',
             'active_name_color__item',
         ).order_by('name')
 
-        if not is_dm:
-            other_chars_qs = other_chars_qs.filter(Q(is_public=True) | Q(player=logged_player))
-
         other_chars = list(other_chars_qs)
 
         # Načtení dosavadních hodnocení od aktivní postavy
         given_map = {
             rep.target_char_id: rep
-            for rep in CharReputation.objects.filter(author_char=character)
+            for rep in CharReputation.objects.filter(author_char=character, target_char__is_public=True)
         }
 
         for target in other_chars:
@@ -3382,19 +3380,17 @@ def reputace_view(request, char_id=None):
                 'percent': int(round((rating_val / 10.0) * 100)),
             })
 
-        # 2. Přijatá hodnocení, která o naší aktivní postavě napsaly ostatní postavy
-        incoming_qs = CharReputation.objects.filter(target_char=character).select_related(
+        # 2. Přijatá hodnocení, která o naší aktivní postavě napsaly ostatní odkryté postavy
+        incoming_qs = CharReputation.objects.filter(
+            target_char=character,
+            author_char__is_public=True,
+        ).select_related(
             'author_char',
             'author_char__player',
             'author_char__active_icon__item',
             'author_char__active_name_effect__item',
             'author_char__active_name_color__item',
         ).order_by('-rating', '-updated_at')
-
-        if not is_dm:
-            incoming_qs = incoming_qs.filter(
-                Q(author_char__is_public=True) | Q(author_char__player=logged_player)
-            )
 
         incoming_reputations = list(incoming_qs)
 
@@ -3492,8 +3488,8 @@ def save_reputation_view(request):
         messages.error(request, err)
         return redirect('player_site_app:reputace')
 
-    if not is_dm and not target_char.is_public and target_char.player_id != logged_player.id:
-        err = "Tuto postavu nelze hodnotit."
+    if not target_char.is_public:
+        err = "Skrytou postavu nelze hodnotit, dokud není odkryta."
         if is_ajax:
             return JsonResponse({'success': False, 'error': err}, status=403)
         messages.error(request, err)

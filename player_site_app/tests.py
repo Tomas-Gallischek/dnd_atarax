@@ -2498,6 +2498,42 @@ class CharReputationSystemTests(TestCase):
         self.assertEqual(res_del.status_code, 200)
         self.assertFalse(CharReputation.objects.filter(author_char=self.char1, target_char=self.char2).exists())
 
+    def test_hidden_characters_not_visible_in_reputace_until_revealed(self):
+        """Skryté postavy (is_public=False) nejsou v reputaci vidět ani pro DM ani pro hráče, dokud nejsou odkryty."""
+        from player_site_app.models import CharReputation
+
+        hidden_char = Char_info.objects.create(
+            player=self.player2,
+            name='Tajný Špeh',
+            character_class='Tulák',
+            level=6,
+            is_public=False,
+        )
+        CharReputation.objects.create(
+            author_char=hidden_char,
+            target_char=self.char1,
+            rating=2,
+            opinion='Sleduji tě ze stínů.',
+        )
+
+        # 1. Ani DM (staff) nevidí skrytou postavu v reputaci, dokud ji neodkryje
+        self.user1.is_staff = True
+        self.user1.save()
+        self.client.force_login(self.user1)
+        res_hidden = self.client.get(reverse('player_site_app:reputace'))
+        self.assertEqual(res_hidden.status_code, 200)
+        self.assertNotContains(res_hidden, 'Tajný Špeh')
+        self.assertNotContains(res_hidden, 'Sleduji tě ze stínů.')
+
+        # 2. Odkrytí skryté postavy (is_public=True) -> okamžitě se zobrazí v obou částech reputace
+        hidden_char.is_public = True
+        hidden_char.save(update_fields=['is_public'])
+        res_revealed = self.client.get(reverse('player_site_app:reputace'))
+        self.assertEqual(res_revealed.status_code, 200)
+        self.assertContains(res_revealed, 'Tajný Špeh')
+        self.assertContains(res_revealed, 'Sleduji tě ze stínů.')
+
+
 
 
 
