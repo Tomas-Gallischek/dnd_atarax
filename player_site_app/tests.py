@@ -2389,6 +2389,117 @@ class NameCosmeticsChestAndSettingsTests(TestCase):
         self.assertContains(res_other_player, '♛ KRÁLOVSKÁ INSPIRACE ♛')
 
 
+class CharReputationSystemTests(TestCase):
+    """Testy pro systém reputace a vztahů postav v družině (1–10 + komiksové bubliny)."""
+
+    def setUp(self):
+        self.user1 = User.objects.create_user(username='rep_p1', password='password123')
+        self.player1 = Player.objects.create(user=self.user1, nickname='RepPlayer1', pin_code='1111')
+        self.char1 = Char_info.objects.create(
+            player=self.player1,
+            name='Aldric',
+            character_class='Paladin',
+            race='Člověk',
+            level=4,
+            is_public=True,
+        )
+
+        self.user2 = User.objects.create_user(username='rep_p2', password='password123')
+        self.player2 = Player.objects.create(user=self.user2, nickname='RepPlayer2', pin_code='2222')
+        self.char2 = Char_info.objects.create(
+            player=self.player2,
+            name='Lyra',
+            character_class='Tulák',
+            race='Elf',
+            level=4,
+            is_public=True,
+        )
+
+    def test_reputace_link_in_dropdown_menu_and_page_loads(self):
+        self.client.force_login(self.user1)
+        res = self.client.get(reverse('player_site_app:reputace'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, reverse('player_site_app:reputace'))
+        self.assertContains(res, 'Reputace &amp; Vztahy')
+        self.assertContains(res, 'Lyra')
+
+    def test_save_and_view_reputation_comic_bubble_between_characters(self):
+        from player_site_app.models import CharReputation
+
+        # 1. Aldric (user1) ohodnotí Lyru (char2) na 9/10 s roleplay názorem přes AJAX
+        self.client.force_login(self.user1)
+        res_save = self.client.post(
+            reverse('player_site_app:save_reputation'),
+            {
+                'author_char_id': self.char1.id,
+                'target_char_id': self.char2.id,
+                'rating': 9,
+                'opinion': 'Vždycky mě vytáhne z průšvihu, i když občas krade stříbro.',
+                'ajax': '1',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_save.status_code, 200)
+        payload = res_save.json()
+        self.assertTrue(payload['success'])
+        self.assertEqual(payload['rating'], 9)
+
+        rep = CharReputation.objects.get(author_char=self.char1, target_char=self.char2)
+        self.assertEqual(rep.rating, 9)
+        self.assertIn('vytáhne z průšvihu', rep.opinion)
+
+        # 2. Postava nemůže hodnotit sama sebe
+        res_self = self.client.post(
+            reverse('player_site_app:save_reputation'),
+            {
+                'author_char_id': self.char1.id,
+                'target_char_id': self.char1.id,
+                'rating': 10,
+                'opinion': 'Jsem nejlepší.',
+                'ajax': '1',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_self.status_code, 400)
+
+        # 3. Hráč 2 (Lyra) vidí v 2. části své stránky reputace komiksovou bublinu od Aldrica + průměr 9.0/10
+        self.client.force_login(self.user2)
+        res_lyra = self.client.get(reverse('player_site_app:reputace'))
+        self.assertEqual(res_lyra.status_code, 200)
+        self.assertContains(res_lyra, 'Aldric')
+        self.assertContains(res_lyra, 'Vždycky mě vytáhne z průšvihu')
+        self.assertContains(res_lyra, '9 / 10')
+
+        # 4. Hráč 2 nesmí měnit názory cizí postavy (Aldrica)
+        res_forbid = self.client.post(
+            reverse('player_site_app:save_reputation'),
+            {
+                'author_char_id': self.char1.id,
+                'target_char_id': self.char2.id,
+                'rating': 10,
+                'opinion': 'Podvržený názor',
+                'ajax': '1',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_forbid.status_code, 403)
+
+        # 5. Hráč 1 může své hodnocení smazat
+        self.client.force_login(self.user1)
+        res_del = self.client.post(
+            reverse('player_site_app:delete_reputation'),
+            {
+                'author_char_id': self.char1.id,
+                'target_char_id': self.char2.id,
+                'ajax': '1',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_del.status_code, 200)
+        self.assertFalse(CharReputation.objects.filter(author_char=self.char1, target_char=self.char2).exists())
+
+
+
 
 
 

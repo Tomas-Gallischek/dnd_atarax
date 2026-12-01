@@ -4,7 +4,7 @@ from django.utils.html import format_html
 from .models import (
     Player, Char_info, Achivements_database, Achivements_players, Logs,
     Esence_Items_Shop, Esence_Items_Owners, CharBackstory, CharNotes,
-    CharacterSpellSlot, CharacterFeature
+    CharacterSpellSlot, CharacterFeature, CharReputation
 )
 
 
@@ -557,3 +557,27 @@ class CharNotesAdmin(admin.ModelAdmin):
     list_filter = ('is_favorite', 'character')
     search_fields = ('title', 'note', 'character__name', 'player__nickname')
     list_editable = ('is_favorite',)
+
+
+@admin.register(CharReputation)
+class CharReputationAdmin(admin.ModelAdmin):
+    list_display = ('author_char', 'target_char', 'rating_badge', 'short_opinion', 'updated_at')
+    list_filter = ('rating', 'author_char', 'target_char')
+    search_fields = ('author_char__name', 'target_char__name', 'opinion')
+    autocomplete_fields = ('author_char', 'target_char')
+    ordering = ('-updated_at',)
+
+    @admin.display(description='Hodnocení', ordering='rating')
+    def rating_badge(self, obj):
+        return format_html(
+            '<span style="background: rgba(15,23,42,0.85); border: 1px solid {0}; color: {0}; padding: 3px 9px; border-radius: 12px; font-weight: 700; white-space: nowrap;">'
+            '{1} {2}/10 &bull; {3}'
+            '</span>',
+            obj.tier_color, obj.tier_emoji, obj.rating, obj.tier_label
+        )
+
+    @admin.display(description='Názor postavy')
+    def short_opinion(self, obj):
+        if not obj.opinion:
+            return "—"
+        return (obj.opinion[:80] + "…") if len(obj.opinion) > 80 else obj.opinion

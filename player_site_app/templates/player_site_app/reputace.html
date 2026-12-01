@@ -1,0 +1,1131 @@
+{% extends "player_site_app/player_base.html" %}
+{% load static %}
+
+{% block title %}DnD Atarax - Reputace & Vztahy v družině{% endblock %}
+
+{% block extra_player_head %}
+<style>
+/* ==========================================================================
+   SYSTÉM REPUTACE A VZTAHŮ V DRUŽINĚ (reputace.html)
+   Komiksové bubliny s portréty postav + škála 1–10 (1 = nelíbí, 5 = neutrál, 10 = nejlepší kámoši)
+   ========================================================================== */
+.rep-summary-badge {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    background: linear-gradient(145deg, rgba(24, 20, 34, 0.92), rgba(15, 12, 22, 0.96));
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    min-width: 220px;
+}
+
+.rep-summary-score {
+    font-family: var(--font-display, 'Cinzel', Georgia, serif);
+    font-size: 1.75rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.rep-summary-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.rep-summary-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted, #94a3b8);
+    font-weight: 700;
+}
+
+.rep-summary-tier {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #fef3c7;
+}
+
+/* Roleplay informační lišta */
+.rep-rp-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 1.25rem;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(245, 158, 11, 0.08));
+    border: 1px solid rgba(192, 132, 252, 0.28);
+    border-radius: var(--radius-md, 10px);
+    color: #e2e8f0;
+    font-size: 0.9rem;
+}
+
+.rep-rp-banner-icon {
+    font-size: 1.4rem;
+    flex-shrink: 0;
+}
+
+/* Přepínač 2 částí stránky */
+.rep-section-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 1.5rem;
+    padding: 8px;
+    background: rgba(16, 13, 24, 0.78);
+    border: 1px solid var(--border-card, #383046);
+    border-radius: var(--radius-md, 10px);
+}
+
+.rep-switch-btn {
+    flex: 1 1 200px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-silver, #cbd5e1);
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.rep-switch-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+}
+
+.rep-switch-btn.active {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(168, 85, 247, 0.18));
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fef3c7;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.rep-count-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fde68a;
+}
+
+/* Barevné téma podle úrovně vztahu (1–10) */
+.rep-tier-hostile { --rep-accent: #ef4444; --rep-bg: rgba(239, 68, 68, 0.10); }
+.rep-tier-cold    { --rep-accent: #f97316; --rep-bg: rgba(249, 115, 22, 0.10); }
+.rep-tier-wary    { --rep-accent: #facc15; --rep-bg: rgba(250, 204, 21, 0.09); }
+.rep-tier-neutral { --rep-accent: #94a3b8; --rep-bg: rgba(148, 163, 184, 0.09); }
+.rep-tier-warm    { --rep-accent: #38bdf8; --rep-bg: rgba(56, 189, 248, 0.10); }
+.rep-tier-trusted { --rep-accent: #34d399; --rep-bg: rgba(52, 211, 153, 0.10); }
+.rep-tier-bond    { --rep-accent: #fbbf24; --rep-bg: rgba(251, 191, 36, 0.12); }
+.rep-tier-best    { --rep-accent: #fde047; --rep-bg: rgba(253, 224, 71, 0.15); }
+
+/* ==========================================================================
+   ČÁST 2: KOMIKSOVÉ BUBLINY – CO SI O MNĚ MYSLÍ OSTATNÍ
+   ========================================================================== */
+.rep-overall-meter-card {
+    padding: 14px 18px;
+    margin-bottom: 1.25rem;
+    border-radius: var(--radius-md, 10px);
+    background: linear-gradient(145deg, rgba(22, 18, 32, 0.92), rgba(14, 11, 22, 0.95));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.rep-meter-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.rep-meter-track {
+    height: 12px;
+    width: 100%;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rep-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+    background: linear-gradient(90deg, #ef4444 0%, #f59e0b 45%, #38bdf8 70%, #34d399 88%, #fde047 100%);
+}
+
+.rep-comic-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+}
+
+.rep-comic-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.rep-comic-speaker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 112px;
+    flex-shrink: 0;
+    text-align: center;
+    gap: 6px;
+}
+
+.rep-comic-speaker-name {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #f8fafc;
+    line-height: 1.25;
+    word-break: break-word;
+    text-decoration: none;
+}
+
+.rep-comic-speaker-name:hover {
+    color: #fde68a;
+}
+
+.rep-comic-speaker-sub {
+    font-size: 0.72rem;
+    color: var(--text-muted, #94a3b8);
+    line-height: 1.2;
+}
+
+/* Fantasy komiksová bublina s ocáskem vlevo */
+.rep-speech-bubble {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    padding: 16px 20px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(28, 23, 40, 0.95), rgba(18, 15, 27, 0.97));
+    border: 1.5px solid var(--rep-accent, #64748b);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 28px var(--rep-bg, transparent);
+}
+
+.rep-speech-bubble::before {
+    content: "";
+    position: absolute;
+    left: -13px;
+    top: 24px;
+    width: 0;
+    height: 0;
+    border-top: 11px solid transparent;
+    border-bottom: 11px solid transparent;
+    border-right: 13px solid var(--rep-accent, #64748b);
+}
+
+.rep-speech-bubble::after {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: 26px;
+    width: 0;
+    height: 0;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    border-right: 11px solid #1b1627;
+}
+
+.rep-bubble-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rep-rating-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 800;
+    background: var(--rep-bg, rgba(148, 163, 184, 0.14));
+    border: 1px solid var(--rep-accent, #94a3b8);
+    color: var(--rep-accent, #e2e8f0);
+}
+
+.rep-bubble-date {
+    font-size: 0.75rem;
+    color: var(--text-dim, #64748b);
+}
+
+.rep-bubble-quote {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #f1f5f9;
+    font-style: italic;
+    white-space: pre-line;
+    word-break: break-word;
+}
+
+.rep-bubble-quote.is-empty {
+    color: var(--text-muted, #94a3b8);
+    font-size: 0.9rem;
+}
+
+.rep-bubble-dots {
+    display: flex;
+    gap: 5px;
+    margin-top: 12px;
+    align-items: center;
+}
+
+.rep-dot {
+    width: 16px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.rep-dot.filled {
+    background: var(--rep-accent, #fbbf24);
+    box-shadow: 0 0 8px var(--rep-accent, rgba(251, 191, 36, 0.5));
+}
+
+/* ==========================================================================
+   ČÁST 1: HODNOCENÍ OSTATNÍCH POSTAV (EDITOVATELNÉ KOMIKSOVÉ KARTY)
+   ========================================================================== */
+.rep-outgoing-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.rep-outgoing-card {
+    border-radius: 14px;
+    padding: 16px 18px;
+    background: linear-gradient(145deg, rgba(25, 21, 35, 0.94), rgba(16, 13, 24, 0.96));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-left: 4px solid var(--rep-accent, #64748b);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.rep-outgoing-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rep-target-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.rep-target-name {
+    margin: 0;
+    font-size: 1.12rem;
+    font-family: var(--font-display, 'Cinzel', Georgia, serif);
+    color: #fef3c7;
+}
+
+.rep-target-meta {
+    font-size: 0.8rem;
+    color: var(--text-muted, #94a3b8);
+}
+
+/* Editovatelná komiksová bublina tvé postavy */
+.rep-editor-comic-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.rep-editor-self-speaker {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 78px;
+    flex-shrink: 0;
+    gap: 4px;
+    text-align: center;
+}
+
+.rep-editor-self-tag {
+    font-size: 0.7rem;
+    color: var(--gold-300, #fde68a);
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.rep-editor-bubble {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(12, 10, 19, 0.85);
+    border: 1.5px solid var(--rep-accent, #475569);
+    box-shadow: inset 0 0 22px var(--rep-bg, transparent);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rep-editor-bubble::before {
+    content: "";
+    position: absolute;
+    left: -11px;
+    top: 20px;
+    width: 0;
+    height: 0;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    border-right: 11px solid var(--rep-accent, #475569);
+    transition: border-right-color 0.2s ease;
+}
+
+.rep-editor-bubble::after {
+    content: "";
+    position: absolute;
+    left: -8px;
+    top: 22px;
+    width: 0;
+    height: 0;
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+    border-right: 9px solid #0e0c16;
+}
+
+.rep-opinion-textarea {
+    width: 100%;
+    min-height: 74px;
+    resize: vertical;
+    background: transparent;
+    border: none;
+    color: #f8fafc;
+    font-family: var(--font-sans, sans-serif);
+    font-size: 0.94rem;
+    line-height: 1.5;
+    outline: none;
+    font-style: italic;
+}
+
+.rep-opinion-textarea::placeholder {
+    color: rgba(148, 163, 184, 0.58);
+    font-style: italic;
+}
+
+/* Interaktivní škála 1–10 */
+.rep-scale-section {
+    margin-top: 14px;
+}
+
+.rep-scale-buttons {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 6px;
+}
+
+.rep-scale-btn {
+    padding: 8px 4px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: #cbd5e1;
+    font-size: 0.9rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+}
+
+.rep-scale-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.rep-scale-btn.is-selected {
+    background: var(--rep-accent, #f59e0b);
+    border-color: #ffffff;
+    color: #0b0910;
+    box-shadow: 0 0 14px var(--rep-accent, rgba(245, 158, 11, 0.55));
+    transform: scale(1.06);
+}
+
+.rep-scale-legend {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.74rem;
+    color: var(--text-muted, #94a3b8);
+    margin-top: 6px;
+    gap: 8px;
+}
+
+.rep-form-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rep-save-status {
+    font-size: 0.8rem;
+    color: var(--text-muted, #94a3b8);
+}
+
+.rep-unrated-strip {
+    margin-top: 1.15rem;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    font-size: 0.84rem;
+    color: var(--text-muted, #94a3b8);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.rep-unrated-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #cbd5e1;
+    font-size: 0.78rem;
+}
+
+/* Plovoucí toast notifikace */
+.rep-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 12000;
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1b1629, #120e1c);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fef3c7;
+    font-weight: 700;
+    font-size: 0.9rem;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.rep-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.rep-toast.is-error {
+    border-color: rgba(239, 68, 68, 0.65);
+    color: #fecaca;
+}
+
+/* Responzivita pro mobil */
+@media (max-width: 680px) {
+    .rep-comic-row,
+    .rep-editor-comic-wrap {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .rep-comic-speaker,
+    .rep-editor-self-speaker {
+        flex-direction: row;
+        width: 100%;
+        text-align: left;
+        gap: 12px;
+    }
+
+    .rep-speech-bubble::before,
+    .rep-editor-bubble::before {
+        left: 24px;
+        top: -12px;
+        border-right: 10px solid transparent;
+        border-left: 10px solid transparent;
+        border-top: none;
+        border-bottom: 12px solid var(--rep-accent, #64748b);
+    }
+
+    .rep-speech-bubble::after,
+    .rep-editor-bubble::after {
+        left: 26px;
+        top: -9px;
+        border-right: 8px solid transparent;
+        border-left: 8px solid transparent;
+        border-top: none;
+        border-bottom: 10px solid #1b1627;
+    }
+
+    .rep-scale-buttons {
+        grid-template-columns: repeat(5, 1fr);
+    }
+
+    .rep-summary-badge {
+        width: 100%;
+    }
+}
+</style>
+{% endblock %}
+
+{% block player_content %}
+<!-- Hlavička stránky -->
+<div class="atarax-page-header char-header-with-avatar">
+    {% if character %}
+    <div class="char-header-avatar-wrap">
+        <img src="{{ character.profile_image_url }}" alt="{{ character.name }}" class="char-avatar char-avatar-lg">
+        {% if character.frame_url %}
+        <img src="{{ character.frame_url }}" alt="Rámeček" class="char-avatar-frame" aria-hidden="true">
+        {% endif %}
+    </div>
+    {% endif %}
+    <div class="atarax-header-title-group char-header-title-flex">
+        <h1><span>💬</span> Reputace &amp; Vztahy v družině</h1>
+        <p class="atarax-header-subtitle">
+            {% if character %}
+                Vztahy postavy <strong>{{ character.styled_name }}</strong> k ostatním dobrodruhům a její pověst v očích družiny
+            {% else %}
+                Hodnocení vztahů mezi postavami v kampani
+            {% endif %}
+        </p>
+    </div>
+
+    {% if character %}
+    <div class="rep-summary-badge" title="Průměrná reputace postavy ze všech hodnocení od ostatních postav">
+        <div class="rep-summary-score" style="color: {% if avg_meta %}{{ avg_meta.color }}{% else %}#94a3b8{% endif %};">
+            {% if avg_reputation %}
+                {{ avg_reputation }}<small style="font-size: 0.9rem; opacity: 0.65;">/10</small>
+            {% else %}
+                —
+            {% endif %}
+        </div>
+        <div class="rep-summary-meta">
+            <span class="rep-summary-label">Reputace v družině</span>
+            <span class="rep-summary-tier">
+                {% if avg_meta %}
+                    {{ avg_meta.emoji }} {{ avg_meta.label }}
+                {% else %}
+                    Zatím bez hodnocení
+                {% endif %}
+            </span>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Systémové zprávy (fallback při klasickém odeslání) -->
+{% if messages %}
+<div class="dm-messages-container" style="margin-bottom: 16px;">
+    {% for message in messages %}
+    <div class="atarax-alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %}">
+        {{ message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if character %}
+<!-- Roleplay připomínka -->
+<div class="rep-rp-banner">
+    <span class="rep-rp-banner-icon">🎭</span>
+    <div>
+        <strong>Roleplay pohled postavy (In-Character):</strong>
+        Hodnotíš to, jak má <strong>{{ character.name }}</strong> ráda ostatní postavy ve hře — nejde o názor hráče na hráče, ale o vztah mezi dobrodruhy.
+        Škála: <strong>1</strong> = moc ji/ho nemám rád(a), <strong>5</strong> = neutrální, <strong>10</strong> = nejlepší kámoši.
+    </div>
+</div>
+
+<!-- Přepínač 2 oddělených částí -->
+<div class="rep-section-switcher" role="tablist" aria-label="Části systému reputace">
+    <button type="button" class="rep-switch-btn active" data-rep-view="both" onclick="switchReputationView('both', this)">
+        <span>📋</span> Zobrazit obě části
+    </button>
+    <button type="button" class="rep-switch-btn" data-rep-view="outgoing" onclick="switchReputationView('outgoing', this)">
+        <span>💭</span> 1. Jak vidím ostatní
+        <span class="rep-count-pill" id="outgoingCountPill">{{ rated_outgoing_count }}/{{ outgoing_entries|length }}</span>
+    </button>
+    <button type="button" class="rep-switch-btn" data-rep-view="incoming" onclick="switchReputationView('incoming', this)">
+        <span>🗣️</span> 2. Co si o mně myslí ostatní
+        <span class="rep-count-pill">{{ incoming_count }}</span>
+    </button>
+</div>
+
+<!-- ==========================================================================
+     ČÁST 1: HODNOCENÍ OSTATNÍCH POSTAV (CO SI MOJE POSTAVA MYSLÍ O OSTATNÍCH)
+     ========================================================================== -->
+<section class="atarax-card" id="repSectionOutgoing">
+    <div class="atarax-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+            <h2 class="atarax-card-title">
+                <span>💭</span> 1. Jak má {{ character.styled_name }} ráda ostatní postavy
+            </h2>
+            <p class="atarax-header-subtitle" style="margin: 4px 0 0 0; font-size: 0.86rem;">
+                Napiš do bubliny slova či myšlenky své postavy a zvol na stupnici 1–10, jaký má ke spolubojovníkovi vztah.
+            </p>
+        </div>
+        <span class="badge badge-gold">Ohodnoceno: <span id="outgoingCountHeader">{{ rated_outgoing_count }}</span> / {{ outgoing_entries|length }}</span>
+    </div>
+
+    {% if outgoing_entries %}
+    <div class="rep-outgoing-grid">
+        {% for entry in outgoing_entries %}
+        <article class="rep-outgoing-card {{ entry.meta.css }}"
+                 id="repCard-{{ entry.target.id }}"
+                 data-target-id="{{ entry.target.id }}"
+                 data-has-rated="{% if entry.has_rated %}1{% else %}0{% endif %}">
+
+            <!-- Hlavička hodnocené postavy -->
+            <div class="rep-outgoing-header">
+                <div class="rep-target-identity">
+                    <a href="{% url 'player_site_app:all_chars_detail' entry.target.id %}" class="char-avatar-wrap" title="Nahlédnout do profilu postavy">
+                        <img src="{{ entry.target.profile_image_url }}" alt="{{ entry.target.name }}" class="char-avatar char-avatar-md">
+                        {% if entry.target.frame_url %}
+                        <img src="{{ entry.target.frame_url }}" alt="" class="char-avatar-frame" aria-hidden="true">
+                        {% endif %}
+                    </a>
+                    <div>
+                        <h3 class="rep-target-name">
+                            <a href="{% url 'player_site_app:all_chars_detail' entry.target.id %}" style="text-decoration: none; color: inherit;">
+                                {{ entry.target.styled_name }}
+                            </a>
+                        </h3>
+                        <div class="rep-target-meta">
+                            {{ entry.target.character_class|default:"Dobrodruh" }} (Úr. {{ entry.target.level }})
+                            {% if entry.target.race %}&bull; {{ entry.target.race }}{% endif %}
+                            {% if not entry.target.is_public and is_dm %}
+                                &bull; <span class="badge badge-purple" style="font-size: 0.7rem;">🕵️ Skrytá</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Živý odznak aktuálního vztahu -->
+                <div class="rep-rating-pill" id="repPill-{{ entry.target.id }}">
+                    <span class="rep-pill-emoji">{{ entry.meta.emoji }}</span>
+                    <span class="rep-pill-score">{{ entry.rating }} / 10</span>
+                    <span>&bull;</span>
+                    <span class="rep-pill-label">{{ entry.meta.label }}</span>
+                </div>
+            </div>
+
+            <!-- Formulář s komiksovou bublinou tvé postavy -->
+            <form method="post"
+                  action="{% url 'player_site_app:save_reputation' %}"
+                  class="rep-save-form"
+                  data-target-id="{{ entry.target.id }}"
+                  onsubmit="return handleReputationSave(event, {{ entry.target.id }})">
+                {% csrf_token %}
+                <input type="hidden" name="author_char_id" value="{{ character.id }}">
+                <input type="hidden" name="target_char_id" value="{{ entry.target.id }}">
+                <input type="hidden" name="rating" id="repRatingInput-{{ entry.target.id }}" value="{{ entry.rating }}">
+
+                <div class="rep-editor-comic-wrap">
+                    <!-- Mluvčí: tvoje vlastní postava -->
+                    <div class="rep-editor-self-speaker">
+                        <span class="char-avatar-wrap">
+                            <img src="{{ character.profile_image_url }}" alt="{{ character.name }}" class="char-avatar char-avatar-sm">
+                            {% if character.frame_url %}
+                            <img src="{{ character.frame_url }}" alt="" class="char-avatar-frame" aria-hidden="true">
+                            {% endif %}
+                        </span>
+                        <span class="rep-editor-self-tag">{{ character.name }} říká:</span>
+                    </div>
+
+                    <!-- Komiksová bublina s textovým polem -->
+                    <div class="rep-editor-bubble" id="repEditorBubble-{{ entry.target.id }}">
+                        <textarea name="opinion"
+                                  id="repOpinion-{{ entry.target.id }}"
+                                  class="rep-opinion-textarea"
+                                  maxlength="600"
+                                  placeholder="„Co si {{ character.name }} myslí o postavě {{ entry.target.name }}? Napiš to přímo z pohledu své postavy...“">{{ entry.opinion }}</textarea>
+                    </div>
+                </div>
+
+                <!-- Interaktivní stupnice 1–10 -->
+                <div class="rep-scale-section">
+                    <div class="rep-scale-buttons" id="repScaleGroup-{{ entry.target.id }}" role="radiogroup" aria-label="Hodnocení vztahu od 1 do 10">
+                        {% for num in "123456789"|make_list %}
+                        <button type="button"
+                                class="rep-scale-btn {% if entry.rating == forloop.counter %}is-selected{% endif %}"
+                                data-val="{{ forloop.counter }}"
+                                onclick="selectReputationRating({{ entry.target.id }}, {{ forloop.counter }})"
+                                title="{{ forloop.counter }} / 10">
+                            {{ forloop.counter }}
+                        </button>
+                        {% endfor %}
+                        <button type="button"
+                                class="rep-scale-btn {% if entry.rating == 10 %}is-selected{% endif %}"
+                                data-val="10"
+                                onclick="selectReputationRating({{ entry.target.id }}, 10)"
+                                title="10 / 10 – Nejlepší kámoši">
+                            10
+                        </button>
+                    </div>
+                    <div class="rep-scale-legend">
+                        <span>💢 1 = Moc ji/ho nemám rád(a)</span>
+                        <span>😐 5 = Neutrální</span>
+                        <span>👑 10 = Nejlepší kámoši</span>
+                    </div>
+                </div>
+
+                <div class="rep-form-footer">
+                    <span class="rep-save-status" id="repSaveStatus-{{ entry.target.id }}">
+                        {% if entry.has_rated %}
+                            ✓ Uloženo ({{ entry.reputation.updated_at|date:"d.m.Y H:i" }})
+                        {% else %}
+                            Zatím neuloženo (výchozí 5 – neutrální)
+                        {% endif %}
+                    </span>
+
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        {% if entry.has_rated %}
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                id="repDeleteBtn-{{ entry.target.id }}"
+                                onclick="handleReputationDelete({{ character.id }}, {{ entry.target.id }})"
+                                title="Smazat uložený názor na tuto postavu">
+                            🗑️ Smazat
+                        </button>
+                        {% else %}
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                id="repDeleteBtn-{{ entry.target.id }}"
+                                style="display: none;"
+                                onclick="handleReputationDelete({{ character.id }}, {{ entry.target.id }})"
+                                title="Smazat uložený názor na tuto postavu">
+                            🗑️ Smazat
+                        </button>
+                        {% endif %}
+                        <button type="submit" class="btn btn-gold btn-sm" id="repSubmitBtn-{{ entry.target.id }}">
+                            <span>💾</span> Uložit názor
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="atarax-empty-state">
+        <div class="atarax-empty-icon">👥</div>
+        <h3 class="atarax-empty-title">V družině zatím nejsou žádné další postavy</h3>
+        <p class="atarax-empty-desc">Jakmile budou v kampani další veřejné postavy, budeš je zde moci hodnotit.</p>
+    </div>
+    {% endif %}
+</section>
+
+<!-- ==========================================================================
+     ČÁST 2: CO SI O MOJÍ POSTAVĚ MYSLÍ OSTATNÍ (KOMIKSOVÉ BUBLINY)
+     ========================================================================== -->
+<section class="atarax-card mt-4" id="repSectionIncoming">
+    <div class="atarax-card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div>
+            <h2 class="atarax-card-title">
+                <span>🗣️</span> 2. Co si o postavě {{ character.styled_name }} myslí ostatní
+            </h2>
+            <p class="atarax-header-subtitle" style="margin: 4px 0 0 0; font-size: 0.86rem;">
+                Přímé názory a hodnocení od ostatních dobrodruhů v družině.
+            </p>
+        </div>
+        <span class="badge badge-sapphire">{{ incoming_count }} {% if incoming_count == 1 %}hodnocení{% elif incoming_count >= 2 and incoming_count <= 4 %}hodnocení{% else %}hodnocení{% endif %}</span>
+    </div>
+
+    {% if incoming_reputations %}
+    <!-- Souhrnný teploměr reputace v družině -->
+    <div class="rep-overall-meter-card">
+        <div class="rep-meter-header">
+            <span style="font-weight: 700; color: #f8fafc;">
+                Celkový dojem družiny o postavě {{ character.styled_name }}:
+            </span>
+            <span style="font-weight: 800; color: {{ avg_meta.color }};">
+                {{ avg_meta.emoji }} {{ avg_reputation }} / 10 &bull; {{ avg_meta.label }}
+            </span>
+        </div>
+        <div class="rep-meter-track">
+            <div class="rep-meter-fill" style="width: {{ avg_percent }}%;"></div>
+        </div>
+    </div>
+
+    <!-- Feed komiksových bublin ostatních postav -->
+    <div class="rep-comic-feed">
+        {% for rep in incoming_reputations %}
+        <div class="rep-comic-row {{ rep.tier_css }}">
+            <!-- Profilový obrázek mluvící postavy -->
+            <div class="rep-comic-speaker">
+                <a href="{% url 'player_site_app:all_chars_detail' rep.author_char.id %}" class="char-avatar-wrap" title="Otevřít profil postavy {{ rep.author_char.name }}">
+                    <img src="{{ rep.author_char.profile_image_url }}" alt="{{ rep.author_char.name }}" class="char-avatar char-avatar-lg">
+                    {% if rep.author_char.frame_url %}
+                    <img src="{{ rep.author_char.frame_url }}" alt="" class="char-avatar-frame" aria-hidden="true">
+                    {% endif %}
+                </a>
+                <a href="{% url 'player_site_app:all_chars_detail' rep.author_char.id %}" class="rep-comic-speaker-name">
+                    {{ rep.author_char.styled_name }}
+                </a>
+                <span class="rep-comic-speaker-sub">
+                    {{ rep.author_char.character_class|default:"Dobrodruh" }}
+                </span>
+            </div>
+
+            <!-- Komiksová bublina se slovy postavy -->
+            <div class="rep-speech-bubble">
+                <div class="rep-bubble-top">
+                    <span class="rep-rating-pill">
+                        <span>{{ rep.tier_emoji }}</span>
+                        <span>{{ rep.rating }} / 10</span>
+                        <span>&bull;</span>
+                        <span>{{ rep.tier_label }}</span>
+                    </span>
+                    <span class="rep-bubble-date" title="Poslední úprava názoru">
+                        🕒 {{ rep.updated_at|date:"d.m.Y H:i" }}
+                    </span>
+                </div>
+
+                {% if rep.opinion %}
+                    <p class="rep-bubble-quote">„{{ rep.opinion }}“</p>
+                {% else %}
+                    <p class="rep-bubble-quote is-empty">„(Mlčí a jen tě mlčky pozoruje – hodnotí váš vztah {{ rep.rating }}/10.)“</p>
+                {% endif %}
+
+                <!-- Vizuální stupnice 10 dílků vztahu -->
+                <div class="rep-bubble-dots" aria-label="Skóre {{ rep.rating }} z 10">
+                    {% for i in "1234567890"|make_list %}
+                    <span class="rep-dot {% if forloop.counter <= rep.rating %}filled{% endif %}"></span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="atarax-empty-state">
+        <div class="atarax-empty-icon">💬</div>
+        <h3 class="atarax-empty-title">Zatím se o tobě nikdo z družiny nevyjádřil</h3>
+        <p class="atarax-empty-desc">
+            Jakmile ostatní hráči ohodnotí vztah své postavy k <strong>{{ character.name }}</strong>, objeví se zde jejich portréty s komiksovými bublinami.
+        </p>
+    </div>
+    {% endif %}
+
+    {% if unrated_by_chars %}
+    <div class="rep-unrated-strip">
+        <span>⏳ Zatím se nevyjádřili:</span>
+        {% for uc in unrated_by_chars %}
+        <span class="rep-unrated-chip">{{ uc.name }}</span>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+
+<!-- Toast notifikace -->
+<div id="repToast" class="rep-toast" aria-live="polite"></div>
+
+<script>
+const REPUTATION_SCALE = {{ reputation_scale_json|safe }};
+const REP_ALL_TIER_CLASSES = [
+    'rep-tier-hostile', 'rep-tier-cold', 'rep-tier-wary', 'rep-tier-neutral',
+    'rep-tier-warm', 'rep-tier-trusted', 'rep-tier-bond', 'rep-tier-best'
+];
+
+function showRepToast(message, isError = false) {
+    const toast = document.getElementById('repToast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.toggle('is-error', isError);
+    toast.classList.add('show');
+    clearTimeout(window._repToastTimer);
+    window._repToastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+    }, 3400);
+}
+
+function switchReputationView(mode, btn) {
+    document.querySelectorAll('.rep-switch-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    const secOut = document.getElementById('repSectionOutgoing');
+    const secIn = document.getElementById('repSectionIncoming');
+    if (secOut) secOut.style.display = (mode === 'both' || mode === 'outgoing') ? 'block' : 'none';
+    if (secIn) secIn.style.display = (mode === 'both' || mode === 'incoming') ? 'block' : 'none';
+}
+
+function applyTierVisuals(targetId, ratingVal) {
+    const meta = REPUTATION_SCALE[String(ratingVal)] || REPUTATION_SCALE['5'];
+    const card = document.getElementById('repCard-' + targetId);
+    const pill = document.getElementById('repPill-' + targetId);
+
+    if (card) {
+        REP_ALL_TIER_CLASSES.forEach(c => card.classList.remove(c));
+        card.classList.add(meta.css);
+    }
+
+    if (pill) {
+        const emojiEl = pill.querySelector('.rep-pill-emoji');
+        const scoreEl = pill.querySelector('.rep-pill-score');
+        const labelEl = pill.querySelector('.rep-pill-label');
+        if (emojiEl) emojiEl.textContent = meta.emoji;
+        if (scoreEl) scoreEl.textContent = ratingVal + ' / 10';
+        if (labelEl) labelEl.textContent = meta.label;
+    }
+
+    const group = document.getElementById('repScaleGroup-' + targetId);
+    if (group) {
+        group.querySelectorAll('.rep-scale-btn').forEach(b => {
+            b.classList.toggle('is-selected', String(b.dataset.val) === String(ratingVal));
+        });
+    }
+}
+
+function selectReputationRating(targetId, ratingVal) {
+    const input = document.getElementById('repRatingInput-' + targetId);
+    if (input) input.value = ratingVal;
+    applyTierVisuals(targetId, ratingVal);
+}
+
+function updateRatedOutgoingCounters() {
+    const cards = document.querySelectorAll('.rep-outgoing-card');
+    let rated = 0;
+    cards.forEach(c => {
+        if (c.dataset.hasRated === '1') rated++;
+    });
+    const pill = document.getElementById('outgoingCountPill');
+    const header = document.getElementById('outgoingCountHeader');
+    if (pill) pill.textContent = rated + '/' + cards.length;
+    if (header) header.textContent = rated;
+}
+
+function handleReputationSave(event, targetId) {
+    event.preventDefault();
+    const form = event.target;
+    const submitBtn = document.getElementById('repSubmitBtn-' + targetId);
+    const statusEl = document.getElementById('repSaveStatus-' + targetId);
+    const deleteBtn = document.getElementById('repDeleteBtn-' + targetId);
+    const card = document.getElementById('repCard-' + targetId);
+
+    const formData = new FormData(form);
+    formData.append('ajax', '1');
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>⏳</span> Ukládám...';
+    }
+
+    fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span>💾</span> Uložit názor';
+        }
+        if (data.success) {
+            applyTierVisuals(targetId, data.rating);
+            if (statusEl) {
+                statusEl.textContent = '✓ Uloženo (' + data.updated_at + ')';
+                statusEl.style.color = '#34d399';
+            }
+            if (deleteBtn) deleteBtn.style.display = 'inline-flex';
+            if (card) card.dataset.hasRated = '1';
+            updateRatedOutgoingCounters();
+            showRepToast('✨ ' + data.message);
+        } else {
+            showRepToast('⚠️ ' + (data.error || 'Chyba při ukládání hodnocení.'), true);
+        }
+    })
+    .catch(() => {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<span>💾</span> Uložit názor';
+        }
+        form.submit();
+    });
+
+    return false;
+}
+
+function handleReputationDelete(authorCharId, targetCharId) {
+    if (!confirm('Opravdu chceš smazat uložený názor a hodnocení této postavy?')) return;
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', csrfToken);
+    formData.append('author_char_id', authorCharId);
+    formData.append('target_char_id', targetCharId);
+    formData.append('ajax', '1');
+
+    fetch("{% url 'player_site_app:delete_reputation' %}", {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            const card = document.getElementById('repCard-' + targetCharId);
+            const opinionEl = document.getElementById('repOpinion-' + targetCharId);
+            const statusEl = document.getElementById('repSaveStatus-' + targetCharId);
+            const deleteBtn = document.getElementById('repDeleteBtn-' + targetCharId);
+            if (opinionEl) opinionEl.value = '';
+            selectReputationRating(targetCharId, 5);
+            if (statusEl) {
+                statusEl.textContent = 'Zatím neuloženo (výchozí 5 – neutrální)';
+                statusEl.style.color = '';
+            }
+            if (deleteBtn) deleteBtn.style.display = 'none';
+            if (card) card.dataset.hasRated = '0';
+            updateRatedOutgoingCounters();
+            showRepToast('🗑️ ' + data.message);
+        } else {
+            showRepToast('⚠️ ' + (data.error || 'Nepodařilo se smazat hodnocení.'), true);
+        }
+    })
+    .catch(() => showRepToast('⚠️ Chyba spojení se serverem.', true));
+}
+</script>
+{% else %}
+<div class="atarax-empty-state">
+    <div class="atarax-empty-icon">💬</div>
+    <h3 class="atarax-empty-title">Nemáš vybranou žádnou postavu</h3>
+    <p class="atarax-empty-desc">Pro zobrazení a hodnocení vztahů v družině si nejprve vyber svou aktivní postavu.</p>
+    <a href="{% url 'player_site_app:prehled_postav' %}" class="btn btn-sapphire btn-lg mt-2">
+        Přejít na Přehled postav &rarr;
+    </a>
+</div>
+{% endif %}
+{% endblock %}

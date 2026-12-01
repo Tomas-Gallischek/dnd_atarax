@@ -8,8 +8,11 @@ from django.contrib import messages
 from django.db.models import Q
 from .models import (
     Player, Char_info, Achivements_players, Achivements_database,
-    Esence_Items_Shop, Esence_Items_Owners, CharNotes, CharBackstory, Logs, create_db_log
+    Esence_Items_Shop, Esence_Items_Owners, CharNotes, CharBackstory,
+    CharReputation, REPUTATION_SCALE_META, get_reputation_meta,
+    Logs, create_db_log
 )
+import json
 from .forms import PlayerLoginForm, PlayerRegistrationForm
 from dnd_atarax.terminal import log_player, log_warning, log_info
 from dm_site_app.models import (
@@ -3319,5 +3322,273 @@ def nastaveni_view(request):
         'active_name_effect': active_name_effect,
         'active_name_color': active_name_color,
     })
+
+
+# ==============================================================================
+# SYSTÉM REPUTACE A VZTAHŮ V DRUŽINĚ (CharReputation)
+# ==============================================================================
+
+@login_required(login_url='player_site_app:index')
+def reputace_view(request, char_id=None):
+    """
+    Stránka Reputace a vztahů v družině se dvěma oddělenými částmi:
+    1) Hodnocení ostatních postav (co si moje aktivní postava myslí o ostatních, 1–10 + bublina).
+    2) Přijatá reputace (jak ostatní postavy hodnotí moji postavu + komiksové bubliny).
+    """
+    player, character = get_player_and_character(request, char_id)
+    logged_player, _ = Player.objects.get_or_create(user=request.user, defaults={'nickname': request.user.username})
+    is_dm = is_user_dm(request, logged_player)
+
+    outgoing_entries = []
+    incoming_reputations = []
+    unrated_by_chars = []
+    avg_reputation = None
+    avg_meta = None
+    avg_percent = 50
+    rated_outgoing_count = 0
+
+    if character:
+        # 1. Ostatní postavy v kampani, které může aktivní postava hodnotit
+        other_chars_qs = Char_info.objects.exclude(id=character.id).select_related(
+            'player',
+            'active_icon__item',
+            'active_name_effect__item',
+            'active_name_color__item',
+        ).order_by('name')
+
+        if not is_dm:
+            other_chars_qs = other_chars_qs.filter(Q(is_public=True) | Q(player=logged_player))
+
+        other_chars = list(other_chars_qs)
+
+        # Načtení dosavadních hodnocení od aktivní postavy
+        given_map = {
+            rep.target_char_id: rep
+            for rep in CharReputation.objects.filter(author_char=character)
+        }
+
+        for target in other_chars:
+            rep = given_map.get(target.id)
+            rating_val = rep.rating if rep else 5
+            if rep:
+                rated_outgoing_count += 1
+            outgoing_entries.append({
+                'target': target,
+                'reputation': rep,
+                'has_rated': rep is not None,
+                'rating': rating_val,
+                'opinion': rep.opinion if rep else '',
+                'meta': get_reputation_meta(rating_val),
+                'percent': int(round((rating_val / 10.0) * 100)),
+            })
+
+        # 2. Přijatá hodnocení, která o naší aktivní postavě napsaly ostatní postavy
+        incoming_qs = CharReputation.objects.filter(target_char=character).select_related(
+            'author_char',
+            'author_char__player',
+            'author_char__active_icon__item',
+            'author_char__active_name_effect__item',
+            'author_char__active_name_color__item',
+        ).order_by('-rating', '-updated_at')
+
+        if not is_dm:
+            incoming_qs = incoming_qs.filter(
+                Q(author_char__is_public=True) | Q(author_char__player=logged_player)
+            )
+
+        incoming_reputations = list(incoming_qs)
+
+        if incoming_reputations:
+            avg_reputation = round(
+                sum(r.rating for r in incoming_reputations) / len(incoming_reputations), 1
+            )
+            avg_meta = get_reputation_meta(avg_reputation)
+            avg_percent = int(round((avg_reputation / 10.0) * 100))
+
+        rated_author_ids = {r.author_char_id for r in incoming_reputations}
+        unrated_by_chars = [c for c in other_chars if c.id not in rated_author_ids]
+
+    return render(request, 'player_site_app/reputace.html', {
+        'current_page': 'reputace',
+        'player': player,
+        'character': character,
+        'active_character': character,
+        'is_dm': is_dm,
+        'outgoing_entries': outgoing_entries,
+        'rated_outgoing_count': rated_outgoing_count,
+        'incoming_reputations': incoming_reputations,
+        'incoming_count': len(incoming_reputations),
+        'unrated_by_chars': unrated_by_chars,
+        'avg_reputation': avg_reputation,
+        'avg_meta': avg_meta,
+        'avg_percent': avg_percent,
+        'reputation_scale': REPUTATION_SCALE_META,
+        'reputation_scale_json': json.dumps(REPUTATION_SCALE_META, ensure_ascii=False),
+    })
+
+
+@login_required(login_url='player_site_app:index')
+def save_reputation_view(request):
+    """
+    Uloží nebo aktualizuje hodnocení vztahu (1–10) a názor aktivní postavy k jiné postavě.
+    Podporuje AJAX JSON odpověď i klasické přesměrování.
+    """
+    if request.method != 'POST':
+        return redirect('player_site_app:reputace')
+
+    is_ajax = (
+        request.headers.get('x-requested-with') == 'XMLHttpRequest' or
+        'application/json' in request.headers.get('Accept', '') or
+        request.POST.get('ajax') == '1'
+    )
+
+    logged_player, _ = Player.objects.get_or_create(user=request.user, defaults={'nickname': request.user.username})
+    is_dm = is_user_dm(request, logged_player)
+
+    author_char_id = request.POST.get('author_char_id')
+    target_char_id = request.POST.get('target_char_id')
+    raw_rating = request.POST.get('rating', '5')
+    opinion = (request.POST.get('opinion') or '').strip()[:600]
+
+    # Zjištění hodnotící postavy
+    author_char = None
+    if author_char_id:
+        try:
+            author_char = Char_info.objects.filter(id=int(author_char_id)).select_related('player').first()
+        except (ValueError, TypeError):
+            author_char = None
+    if not author_char:
+        _, author_char = get_player_and_character(request)
+
+    if not author_char:
+        err = "Nebyla nalezena aktivní postava pro uložení hodnocení."
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': err}, status=404)
+        messages.error(request, err)
+        return redirect('player_site_app:reputace')
+
+    # Oprávnění: běžný hráč smí hodnotit jen za vlastní postavu
+    if not is_dm and author_char.player_id != logged_player.id:
+        err = "Nemáte oprávnění upravovat názory cizí postavy."
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': err}, status=403)
+        messages.error(request, err)
+        return redirect('player_site_app:reputace')
+
+    # Zjištění cílové postavy
+    try:
+        target_char = get_object_or_404(Char_info, id=int(target_char_id))
+    except (ValueError, TypeError):
+        err = "Nebyla vybrána platná cílová postava."
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': err}, status=400)
+        messages.error(request, err)
+        return redirect('player_site_app:reputace')
+
+    if target_char.id == author_char.id:
+        err = "Postava nemůže hodnotit sama sebe."
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': err}, status=400)
+        messages.error(request, err)
+        return redirect('player_site_app:reputace')
+
+    if not is_dm and not target_char.is_public and target_char.player_id != logged_player.id:
+        err = "Tuto postavu nelze hodnotit."
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': err}, status=403)
+        messages.error(request, err)
+        return redirect('player_site_app:reputace')
+
+    try:
+        rating = int(raw_rating)
+    except (ValueError, TypeError):
+        rating = 5
+    rating = max(1, min(10, rating))
+
+    rep_obj, created = CharReputation.objects.update_or_create(
+        author_char=author_char,
+        target_char=target_char,
+        defaults={
+            'rating': rating,
+            'opinion': opinion,
+        }
+    )
+
+    create_db_log(
+        character=author_char,
+        player=author_char.player,
+        message=f"Postava {author_char.name} upravila svůj vztah k postavě {target_char.name} na {rating}/10 ({rep_obj.tier_label})",
+        value=float(rating)
+    )
+    log_player("Reputace", f"{author_char.name} -> {target_char.name}: {rating}/10")
+
+    msg = f"Názor postavy {author_char.name} na postavu {target_char.name} byl uložen ({rating}/10 – {rep_obj.tier_label})."
+
+    if is_ajax:
+        return JsonResponse({
+            'success': True,
+            'created': created,
+            'message': msg,
+            'target_char_id': target_char.id,
+            'rating': rep_obj.rating,
+            'opinion': rep_obj.opinion,
+            'tier_label': rep_obj.tier_label,
+            'tier_emoji': rep_obj.tier_emoji,
+            'tier_color': rep_obj.tier_color,
+            'tier_css': rep_obj.tier_css,
+            'percent': int(round((rep_obj.rating / 10.0) * 100)),
+            'updated_at': rep_obj.updated_at.strftime('%d.%m.%Y %H:%M'),
+        })
+
+    messages.success(request, msg)
+    return redirect('player_site_app:reputace')
+
+
+@login_required(login_url='player_site_app:index')
+def delete_reputation_view(request):
+    """Odstraní hodnocení vztahu aktivní postavy k vybrané postavě."""
+    if request.method != 'POST':
+        return redirect('player_site_app:reputace')
+
+    is_ajax = (
+        request.headers.get('x-requested-with') == 'XMLHttpRequest' or
+        'application/json' in request.headers.get('Accept', '') or
+        request.POST.get('ajax') == '1'
+    )
+
+    logged_player, _ = Player.objects.get_or_create(user=request.user, defaults={'nickname': request.user.username})
+    is_dm = is_user_dm(request, logged_player)
+
+    author_char_id = request.POST.get('author_char_id')
+    target_char_id = request.POST.get('target_char_id')
+
+    author_char = None
+    if author_char_id:
+        try:
+            author_char = Char_info.objects.filter(id=int(author_char_id)).first()
+        except (ValueError, TypeError):
+            author_char = None
+    if not author_char:
+        _, author_char = get_player_and_character(request)
+
+    if not author_char or (not is_dm and author_char.player_id != logged_player.id):
+        err = "Nemáte oprávnění smazat toto hodnocení."
+        if is_ajax:
+            return JsonResponse({'success': False, 'error': err}, status=403)
+        messages.error(request, err)
+        return redirect('player_site_app:reputace')
+
+    deleted_count, _ = CharReputation.objects.filter(
+        author_char=author_char,
+        target_char_id=target_char_id
+    ).delete()
+
+    msg = "Hodnocení vztahu bylo odstraněno." if deleted_count else "Žádné uložené hodnocení nebylo nalezeno."
+    if is_ajax:
+        return JsonResponse({'success': True, 'message': msg, 'target_char_id': target_char_id})
+
+    messages.info(request, msg)
+    return redirect('player_site_app:reputace')
+
 
 

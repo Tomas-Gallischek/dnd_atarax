@@ -2,6 +2,7 @@ from django.utils import timezone
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, MaxValueValidator
 import random
 
 
@@ -1827,3 +1828,100 @@ class CharacterFeature(models.Model):
                 value=0.0
             )
         return res
+
+
+REPUTATION_SCALE_META = {
+    1:  {"label": "Moc ji/ho nemám rád(a)", "emoji": "💢", "color": "#ef4444", "css": "rep-tier-hostile"},
+    2:  {"label": "Velká nedůvěra",         "emoji": "😠", "color": "#f97316", "css": "rep-tier-cold"},
+    3:  {"label": "Nesympatie",             "emoji": "😒", "color": "#fb923c", "css": "rep-tier-cold"},
+    4:  {"label": "Ostražitost",            "emoji": "🤨", "color": "#facc15", "css": "rep-tier-wary"},
+    5:  {"label": "Neutrální",              "emoji": "😐", "color": "#94a3b8", "css": "rep-tier-neutral"},
+    6:  {"label": "Slušný známý",           "emoji": "🙂", "color": "#60a5fa", "css": "rep-tier-warm"},
+    7:  {"label": "Dobrý spolubojovník",    "emoji": "🤝", "color": "#38bdf8", "css": "rep-tier-warm"},
+    8:  {"label": "Věrný přítel",           "emoji": "🛡️", "color": "#34d399", "css": "rep-tier-trusted"},
+    9:  {"label": "Bratr / Sestra ve zbrani", "emoji": "⚔️", "color": "#fbbf24", "css": "rep-tier-bond"},
+    10: {"label": "Nejlepší kámoši",        "emoji": "👑", "color": "#fde047", "css": "rep-tier-best"},
+}
+
+
+def get_reputation_meta(score):
+    """Vrátí popisek, emotikon, barvu a CSS třídu pro číselné skóre reputace 1–10."""
+    try:
+        rounded = int(round(float(score)))
+    except (TypeError, ValueError):
+        rounded = 5
+    clamped = max(1, min(10, rounded))
+    return REPUTATION_SCALE_META[clamped]
+
+
+class CharReputation(models.Model):
+    """
+    Vztah a názor jedné hráčské postavy (author_char) na jinou postavu (target_char).
+    Hodnocení 1–10 (1 = moc ji nemám rád, 5 = neutrál, 10 = nejlepší kámoši) + roleplay názor do bubliny.
+    """
+    author_char = models.ForeignKey(
+        Char_info,
+        on_delete=models.CASCADE,
+        related_name='given_reputations',
+        verbose_name="Hodnotící postava"
+    )
+    target_char = models.ForeignKey(
+        Char_info,
+        on_delete=models.CASCADE,
+        related_name='received_reputations',
+        verbose_name="Hodnocená postava"
+    )
+    rating = models.PositiveSmallIntegerField(
+        default=5,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        verbose_name="Hodnocení vztahu (1–10)"
+    )
+    opinion = models.TextField(
+        max_length=600,
+        blank=True,
+        default="",
+        verbose_name="Co si postava myslí"
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Vytvořeno")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Poslední úprava")
+
+    class Meta:
+        verbose_name = "Reputace a vztah postavy"
+        verbose_name_plural = "Reputace a vztahy postav"
+        unique_together = ('author_char', 'target_char')
+        ordering = ['-updated_at']
+
+    def clean(self):
+        if self.author_char_id and self.target_char_id and self.author_char_id == self.target_char_id:
+            raise ValidationError("Postava nemůže hodnotit sama sebe.")
+        if self.rating is None:
+            self.rating = 5
+        else:
+            self.rating = max(1, min(10, int(self.rating)))
+
+    def save(self, *args, **kwargs):
+        self.rating = max(1, min(10, int(self.rating or 5)))
+        super().save(*args, **kwargs)
+
+    @property
+    def meta(self):
+        return get_reputation_meta(self.rating)
+
+    @property
+    def tier_label(self):
+        return self.meta["label"]
+
+    @property
+    def tier_emoji(self):
+        return self.meta["emoji"]
+
+    @property
+    def tier_color(self):
+        return self.meta["color"]
+
+    @property
+    def tier_css(self):
+        return self.meta["css"]
+
+    def __str__(self):
+        return f"{self.author_char.name} → {self.target_char.name}: {self.rating}/10"

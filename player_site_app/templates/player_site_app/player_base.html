@@ -89,6 +89,13 @@
                 </a>
             </li>
 
+            <!-- 4b. reputace.html -->
+            <li class="player-nav-item">
+                <a href="{% url 'player_site_app:reputace' %}" class="{% if current_page == 'reputace' %}active{% endif %}">
+                    <span>&#128172;</span> Reputace &amp; Vztahy
+                </a>
+            </li>
+
             <!-- 5. char_achivements.html -->
             <li class="player-nav-item">
                 <a href="{% url 'player_site_app:char_achivements' %}" class="{% if current_page == 'char_achivements' %}active{% endif %}{% if active_character.has_new_ach and current_page != 'char_achivements' %} nav-item-notify{% endif %}">

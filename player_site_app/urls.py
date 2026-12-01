@@ -37,6 +37,12 @@ urlpatterns = [
     path('roleplay/backstory/smazat/<int:backstory_id>/', views.delete_char_backstory, name='delete_char_backstory'),
     path('roleplay/backstory/zverejnit/<int:backstory_id>/', views.toggle_public_backstory, name='toggle_public_backstory'),
 
+    # 4b. Reputace a vztahy v družině (reputace.html)
+    path('reputace/', views.reputace_view, name='reputace'),
+    path('reputace/<int:char_id>/', views.reputace_view, name='reputace_detail'),
+    path('reputace/ulozit/', views.save_reputation_view, name='save_reputation'),
+    path('reputace/smazat/', views.delete_reputation_view, name='delete_reputation'),
+
     # 5. char_achivements.html
     path('achievements/', views.char_achivements_view, name='char_achivements'),
     path('achievements/<int:char_id>/', views.char_achivements_view, name='char_achivements_detail'),
